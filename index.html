@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍔</text></svg>" />
+    <title>Odd Wheels</title>
+  </head>
+  <!-- Teks yang kosong diisi dari kamus di src/i18n lewat alamat di data-text. -->
+  <body data-screen="home">
+    <canvas id="game"></canvas>
+
+    <div id="race-info" class="hud">
+      <div class="place"><span id="position">6</span><span id="total">/6</span></div>
+      <div id="map"></div>
+      <div id="lap"></div>
+      <div id="left"></div>
+      <div id="time">0:00.000</div>
+      <ol id="standings"></ol>
+    </div>
+    <div id="speed-info" class="hud">
+      <div id="speed">0</div>
+      <div class="unit" data-text="hud.unit"></div>
+      <div id="surface"></div>
+    </div>
+    <div id="announce" class="hud">
+      <div id="message"></div>
+      <div id="title"></div>
+    </div>
+    <div id="warning" class="hud" hidden data-text="hud.wrongWay"></div>
+
+    <section id="home" class="overlay side stage" data-for="home">
+      <div class="panel">
+        <h1>Odd Wheels</h1>
+        <button id="play" data-focus data-text="common.play"></button>
+        <button id="open-garage" class="secondary split"><span data-text="common.vehicle"></span><span id="home-skin"></span></button>
+        <div class="picker">
+          <button id="map-choice" class="secondary split" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="map-list" aria-labelledby="map-label map-name">
+            <span id="map-label" data-text="home.map"></span><span id="map-name"></span>
+          </button>
+          <div id="map-list" role="listbox" aria-labelledby="map-label" hidden></div>
+        </div>
+        <p id="map-info" class="note"></p>
+        <button id="open-settings" class="secondary" data-text="common.settings"></button>
+      </div>
+    </section>
+
+    <section id="garage" class="overlay side stage" data-for="garage" hidden>
+      <div class="panel">
+        <h2 id="garage-name" aria-live="polite"></h2>
+        <p id="garage-about"></p>
+        <div id="garage-cards" role="radiogroup" data-label="common.vehicle"></div>
+        <p class="note" data-text="garage.note"></p>
+        <div class="buttons">
+          <button id="garage-play" data-text="common.play"></button>
+          <button id="garage-back" class="secondary" data-text="common.back"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="settings" class="overlay" data-for="settings" hidden>
+      <div class="panel">
+        <h2 data-text="common.settings"></h2>
+        <!-- Sengaja tidak diterjemahkan, supaya tetap bisa ditemukan oleh yang salah memilih bahasa. -->
+        <fieldset id="language" class="field choice">
+          <legend>Bahasa / Language</legend>
+          <label><input type="radio" name="language" value="id" /><span lang="id">Indonesia</span></label>
+          <label><input type="radio" name="language" value="en" /><span lang="en">English</span></label>
+        </fieldset>
+        <label class="field">
+          <span data-text="settings.sensitivity"></span>
+          <input id="sensitivity" type="range" min="0.3" max="2.5" step="0.1" value="1" />
+          <output id="sensitivity-value"></output>
+        </label>
+        <label class="field">
+          <span data-text="settings.volume"></span>
+          <input id="volume" type="range" min="0" max="100" step="5" value="70" />
+          <output id="volume-value"></output>
+        </label>
+        <fieldset id="difficulty" class="field choice">
+          <legend data-text="settings.difficulty"></legend>
+          <label><input type="radio" name="difficulty" value="mudah" /><span data-text="settings.easy"></span></label>
+          <label><input type="radio" name="difficulty" value="sedang" /><span data-text="settings.medium"></span></label>
+          <label><input type="radio" name="difficulty" value="sulit" /><span data-text="settings.hard"></span></label>
+        </fieldset>
+        <fieldset id="quality" class="field choice">
+          <legend data-text="settings.quality"></legend>
+          <label><input type="radio" name="quality" value="otomatis" /><span data-text="settings.auto"></span></label>
+          <label><input type="radio" name="quality" value="ringan" /><span data-text="settings.low"></span></label>
+          <label><input type="radio" name="quality" value="tinggi" /><span data-text="settings.high"></span></label>
+        </fieldset>
+        <h3 data-text="controls.title"></h3>
+        <dl>
+          <dt>W</dt><dd data-text="controls.throttle"></dd>
+          <dt>S</dt><dd data-text="controls.brake"></dd>
+          <dt>A / D</dt><dd data-text="controls.steer"></dd>
+          <dt>Mouse</dt><dd data-text="controls.camera"></dd>
+          <dt>R</dt><dd data-text="controls.reset"></dd>
+          <dt>Esc</dt><dd data-text="controls.pause"></dd>
+        </dl>
+        <button id="settings-back" data-focus data-text="common.back"></button>
+      </div>
+    </section>
+
+    <section id="pause" class="overlay" data-for="paused" hidden>
+      <div class="panel narrow">
+        <h2 data-text="pause.title"></h2>
+        <button id="resume" data-focus data-text="pause.resume"></button>
+        <button id="restart" class="secondary" data-text="pause.restart"></button>
+        <button id="pause-settings" class="secondary" data-text="common.settings"></button>
+        <button id="pause-home" class="secondary" data-text="common.menu"></button>
+      </div>
+    </section>
+
+    <section id="results" class="overlay side" data-for="results" hidden>
+      <div class="panel">
+        <h2 id="results-title"></h2>
+        <p id="results-map"></p>
+        <div>
+          <div id="results-time"></div>
+          <p id="results-record"></p>
+        </div>
+        <table>
+          <tbody id="results-rows"></tbody>
+        </table>
+        <div class="buttons">
+          <button id="again" data-focus data-text="results.again"></button>
+          <button id="same-map" class="secondary" data-text="results.sameMap"></button>
+          <button id="results-home" class="secondary" data-text="common.menu"></button>
+        </div>
+      </div>
+    </section>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

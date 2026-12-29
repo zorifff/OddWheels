@@ -1,0 +1,380 @@
+import {
+  BoxGeometry,
+  CanvasTexture,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Group,
+  InstancedMesh,
+  MathUtils,
+  Matrix4,
+  Mesh,
+  MeshLambertMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  type Material,
+} from 'three';
+import { redrawable } from '../core/worldText';
+import { text } from '../i18n';
+import { noise } from '../core/noise';
+import { tube } from '../core/smooth';
+import { groundTexture, type GroundKind } from '../core/textures';
+import type { SurfaceName } from '../vehicle/config';
+import { groundMaterial } from './groundMaterial';
+import { RibbonBatch, type RibbonPoint } from './RibbonBatch';
+import { THEMES, type Theme } from './themes';
+import type { Patch, Track } from './Track';
+
+/** Bahan rintangan di atas jalan. Yang basah dan licin memantulkan langit. */
+const PATCHES: Partial<Record<SurfaceName, { color: number; kind: GroundKind; roughness: number; bump: number; lift: number; alpha: number }>> = {
+  wetSand: { color: 0x9a7443, kind: 'sand', roughness: 0.38, bump: 0.8, lift: 0.05, alpha: 1 },
+  drift: { color: 0xc06f36, kind: 'sand', roughness: 1, bump: 1, lift: 0.2, alpha: 1 },
+  mud: { color: 0x35251a, kind: 'soil', roughness: 0.24, bump: 1.1, lift: 0.05, alpha: 0.97 },
+  ice: { color: 0xa9d8ee, kind: 'snow', roughness: 0.07, bump: 0.25, lift: 0.035, alpha: 0.88 },
+};
+const PLANKS = [0x9a7148, 0x8a633e, 0xa57d54, 0x7f5a37];
+
+/** Tikungan dengan radius di bawah ini diberi curb. */
+const CURB_RADIUS = 90;
+/** Tikungan setajam ini butuh rem, jadi diberi papan panah. */
+const SIGN_RADIUS = 62;
+/** Jalan dipotong per sekian sampel (~2 m), supaya bagian di belakang kamera tidak ikut digambar. */
+const CHUNK = 56;
+
+const UP = new Vector3(0, 1, 0);
+const color = (hex: number) => new Color(hex);
+
+/** Titik di samping garis tengah, pada ketinggian `lift` di atas jalan. */
+function edge(track: Track, index: number, offset: number, lift: number): Vector3 {
+  const s = track.sample(index);
+  return s.position.clone().addScaledVector(s.right, offset).setY(s.position.y + lift);
+}
+
+function makeTexture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const c = canvas.getContext('2d')!;
+  draw(c);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  redrawable(() => draw(c), texture);
+  return texture;
+}
+
+function texturedMaterial(kind: GroundKind, bump: number, options: ConstructorParameters<typeof MeshStandardMaterial>[0]): MeshStandardMaterial {
+  const { map, normalMap, gain } = groundTexture(kind);
+  const material = new MeshStandardMaterial({ map, normalMap, normalScale: new Vector2(bump, bump), vertexColors: true, ...options });
+  material.color.setScalar(gain);
+  return material;
+}
+
+type CrossSection = [offset: number, lift: number, color: Color, alpha?: number][];
+
+/** Membangun seluruh jalan dari data lintasan: permukaan, garis, curb, rintangan, pagar, panah, dan gerbang. */
+export function buildTrackMesh(track: Track): Group {
+  const group = new Group();
+  const theme: Theme = THEMES[track.definition.theme];
+  const { definition } = track;
+  const roadKind = groundTexture(theme.roadKind);
+  const patchKinds = [...new Set((definition.patches ?? []).map((patch) => patch.surface))];
+
+  const materials = {
+    road: texturedMaterial(theme.roadKind, 0.55, { roughness: theme.roadKind === 'soil' ? 1 : 0.86 }),
+    shoulder: groundMaterial(theme.groundKind),
+    wood: texturedMaterial('wood', 0.8, { roughness: 0.85 }),
+    rail: theme.railKind === 'wood'
+      ? texturedMaterial('wood', 0.8, { roughness: 0.9, side: DoubleSide })
+      : new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35, side: DoubleSide }),
+  };
+  const patchMaterials = new Map<SurfaceName, Material>(
+    patchKinds.map((name) => {
+      const { kind, roughness, bump } = PATCHES[name]!;
+      return [name, texturedMaterial(kind, bump, { roughness, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })];
+    }),
+  );
+
+  const sectionPoints = (index: number, section: CrossSection): RibbonPoint[] =>
+    section.map(([offset, lift, tint, alpha]) => ({ position: edge(track, index, offset, lift), normal: UP, color: tint, alpha }));
+  const shoulderColor = color(theme.shoulder);
+  const roadColor = color(theme.road);
+  /** Debu dari bahu jalan yang terbawa ke tepi aspal. */
+  const dusty = roadColor.clone().lerp(shoulderColor, 0.4);
+  const verge = shoulderColor.clone().lerp(roadColor, 0.38);
+  const lineColor = color(theme.line);
+  const curbs = theme.curb.map(color);
+
+  /** Aspal: gelap di dua jalur ban, pudar berdebu di tepinya. */
+  const roadSection = (i: number): CrossSection => {
+    const { halfWidth: half, position } = track.sample(i);
+    const patchy = 0.93 + noise(position.x / 9 + 90, position.z / 9 + 90) * 0.14;
+    const base = roadColor.clone().multiplyScalar(patchy);
+    const worn = base.clone().multiplyScalar(0.84);
+    const cells: [number, Color][] = [[-1, dusty], [-0.86, base], [-0.6, worn], [-0.4, worn], [-0.18, base], [0.18, base], [0.4, worn], [0.6, worn], [0.86, base], [1, dusty]];
+    return cells.map(([t, tint]) => [t * half, 0, tint]);
+  };
+  const shoulderSection = (i: number, side: number): CrossSection => {
+    const { halfWidth: half, barrier } = track.sample(i);
+    const cells: CrossSection = [
+      [side * (half - 0.05), -0.015, verge],
+      [side * Math.min(half + 1.3, barrier), -0.03, shoulderColor],
+      [side * (barrier + 0.8), -0.1, shoulderColor],
+    ];
+    return side < 0 ? cells.reverse() : cells;
+  };
+
+  const rail = theme.railKind === 'wood' ? LOG : W_BEAM;
+  const railColors = theme.rail.map(color);
+  const plankRail = color(PLANKS[1]);
+  const railSection = (i: number, side: number, tint: Color): RibbonPoint[] => {
+    const { barrier, right } = track.sample(i);
+    const points = rail.map(({ out, y, normalOut, normalY }) => ({
+      position: edge(track, i, side * (barrier + out), y),
+      normal: right.clone().multiplyScalar(side * normalOut).setY(normalY).normalize(),
+      color: tint,
+    }));
+    // Urutannya menentukan sisi mana yang dianggap depan: selalu yang menghadap jalan.
+    return side < 0 ? points.reverse() : points;
+  };
+
+  const total = track.samples.length;
+  for (let from = 0; from < total; from += CHUNK) {
+    const road = new RibbonBatch(roadKind.meters);
+    const shoulder = new RibbonBatch(groundTexture(theme.groundKind).meters);
+    const wood = new RibbonBatch(groundTexture('wood').meters);
+    const rails = new RibbonBatch(groundTexture('wood').meters);
+    const patches = new Map(patchKinds.map((name) => [name, new RibbonBatch(groundTexture(PATCHES[name]!.kind).meters)]));
+
+    for (let i = from; i < Math.min(from + CHUNK, total); i++) {
+      const s = track.sample(i);
+      const next = track.sample(i + 1);
+      const band = (batch: RibbonBatch, at: (half: number) => [number, number], lift: [number, number], tint: Color) =>
+        batch.bridge(
+          sectionPoints(i, at(s.halfWidth).map((offset, k) => [offset, lift[k], tint])),
+          sectionPoints(i + 1, at(next.halfWidth).map((offset, k) => [offset, lift[k], tint])),
+        );
+
+      if (s.onBridge) {
+        addPlanks(track, i, wood);
+      } else {
+        road.bridge(sectionPoints(i, roadSection(i)), sectionPoints(i + 1, roadSection(i + 1)));
+        for (const side of [-1, 1]) {
+          shoulder.bridge(sectionPoints(i, shoulderSection(i, side)), sectionPoints(i + 1, shoulderSection(i + 1, side)));
+        }
+        if (Math.abs(s.curvature) > 1 / CURB_RADIUS) {
+          band(road, (half) => [-half - 0.5, -half + 0.4], [0.07, 0.02], curbs[i % 2]);
+          band(road, (half) => [half - 0.4, half + 0.5], [0.02, 0.07], curbs[i % 2]);
+        } else {
+          band(road, (half) => [-half + 0.35, -half + 0.6], [0.02, 0.02], lineColor);
+          band(road, (half) => [half - 0.6, half - 0.35], [0.02, 0.02], lineColor);
+        }
+        if (i % 5 < 2) band(road, () => [-0.12, 0.12], [0.02, 0.02], lineColor);
+      }
+
+      for (const patch of definition.patches ?? []) {
+        const [start, end] = [i, i + 1].map((k) => patchSection(track, patch, k));
+        if (start && end) patches.get(patch.surface)!.bridge(sectionPoints(i, start), sectionPoints(i + 1, end));
+      }
+
+      for (const side of [-1, 1]) {
+        const tint = s.onBridge ? plankRail : railColors[i % 6 < 3 ? 0 : 1];
+        rails.bridge(railSection(i, side, tint), railSection(i + 1, side, tint));
+      }
+    }
+
+    const add = (batch: RibbonBatch, material: Material, castShadow = false) => {
+      if (batch.empty) return;
+      const mesh = batch.build(material);
+      mesh.receiveShadow = true;
+      mesh.castShadow = castShadow;
+      group.add(mesh);
+    };
+    add(shoulder, materials.shoulder);
+    add(road, materials.road);
+    add(wood, materials.wood, true);
+    add(rails, materials.rail, true);
+    for (const [name, batch] of patches) add(batch, patchMaterials.get(name)!);
+  }
+
+  group.add(buildPosts(track, theme), ...buildCornerSigns(track), buildStartGate(track));
+  return group;
+}
+
+interface RailPoint {
+  out: number;
+  y: number;
+  normalOut: number;
+  normalY: number;
+}
+
+/** Penampang pagar baja jalan raya: dua gelombang yang menonjol ke arah jalan. */
+const W_BEAM: RailPoint[] = Array.from({ length: 13 }, (_, i) => {
+  const t = i / 12;
+  const slope = Math.sin(t * Math.PI * 4) * 0.9;
+  return { out: -0.04 + Math.cos(t * Math.PI * 4) * 0.04, y: 0.42 + t * 0.44, normalOut: -1, normalY: -slope };
+});
+
+/** Batang kayu bundar. */
+const LOG: RailPoint[] = Array.from({ length: 9 }, (_, i) => {
+  const angle = (i / 8) * Math.PI * 2;
+  return { out: -Math.cos(angle) * 0.13, y: 0.66 + Math.sin(angle) * 0.13, normalOut: -Math.cos(angle), normalY: Math.sin(angle) };
+});
+
+/** Lima papan per sampel, masing-masing dengan warna dan tinggi yang sedikit berbeda. */
+function addPlanks(track: Track, i: number, wood: RibbonBatch): void {
+  const [a, b] = [track.sample(i), track.sample(i + 1)];
+  const boards = 5;
+  for (let k = 0; k < boards; k++) {
+    const n = i * boards + k;
+    const tint = color(PLANKS[(n * 7) % PLANKS.length]).multiplyScalar(0.88 + ((n * 37) % 10) / 40);
+    const lift = ((n * 13) % 5) * 0.006;
+    const [from, to] = [(k + 0.04) / boards, (k + 0.94) / boards].map((t) =>
+      [-1, 1].map((side): RibbonPoint => ({
+        position: edge(track, i, side * (a.barrier + 0.35), lift).lerp(edge(track, i + 1, side * (b.barrier + 0.35), lift), t),
+        normal: UP,
+        color: tint,
+      })),
+    );
+    wood.bridge(from, to);
+  }
+}
+
+/** Penampang rintangan: pekat di tengah, memudar di tepi. Batas fisikanya tepat di tengah pudaran. */
+function patchSection(track: Track, patch: Patch, i: number): CrossSection | null {
+  const distance = i * track.spacing;
+  // Diperpanjang satu sampel di kedua ujung supaya tidak berakhir mendadak.
+  const inside = Math.max(track.patchHalfWidth(patch, distance), 0);
+  const near = Math.max(track.patchHalfWidth(patch, distance - track.spacing), track.patchHalfWidth(patch, distance + track.spacing));
+  if (inside === 0 && near === 0) return null;
+  const { color: hex, lift, alpha } = PATCHES[patch.surface]!;
+  const { halfWidth: half } = track.sample(i);
+  const tint = color(hex);
+  const rim = tint.clone().multiplyScalar(1.12);
+  const fade = 0.7;
+  return [-1, -0.55, 0, 0.55, 1].flatMap((t): CrossSection => {
+    const wobble = (noise(i / 2.5 + 40, t * 9 + patch.at) - 0.5) * 0.7;
+    const clip = (offset: number) => MathUtils.clamp(patch.lateral + offset, -half, half);
+    if (Math.abs(t) < 1) return [[clip(t * inside), 0.03 + lift * (1 - t * t) * Math.min(1, inside), tint, inside > 0 ? alpha : 0]];
+    const outer: CrossSection[number] = [clip(t * (inside + fade + wobble)), 0.025, rim, 0];
+    const inner: CrossSection[number] = [clip(t * Math.max(0, inside - fade)), 0.03, tint, inside > 0 ? alpha : 0];
+    return t < 0 ? [outer, inner] : [inner, outer];
+  });
+}
+
+function buildPosts(track: Track, theme: Theme): InstancedMesh {
+  const every = 3;
+  const perSide = Math.ceil(track.samples.length / every);
+  const posts = new InstancedMesh(
+    new CylinderGeometry(0.085, 0.095, 1, 10),
+    theme.railKind === 'wood'
+      ? new MeshStandardMaterial({ color: 0x6b5238, roughness: 0.95 })
+      : new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.7 }),
+    perSide * 2,
+  );
+  const matrix = new Matrix4();
+  for (let i = 0; i < perSide; i++) {
+    for (const side of [0, 1]) {
+      const { barrier } = track.sample(i * every);
+      const p = edge(track, i * every, (side ? 1 : -1) * (barrier + 0.14), 0.4);
+      posts.setMatrixAt(i * 2 + side, matrix.setPosition(p));
+    }
+  }
+  posts.castShadow = true;
+  return posts;
+}
+
+/** Papan panah di sisi luar tikungan, supaya pemain tahu kapan harus mengerem. */
+function buildCornerSigns(track: Track): InstancedMesh[] {
+  const geometry = new PlaneGeometry(3, 1.5);
+  const material = (toRight: boolean) =>
+    new MeshLambertMaterial({
+      side: DoubleSide,
+      map: makeTexture(512, 256, (c) => {
+        c.scale(2, 2);
+        c.fillStyle = '#ffcf33';
+        c.fillRect(0, 0, 256, 128);
+        c.strokeStyle = '#22252b';
+        c.lineWidth = 24;
+        for (const x of [70, 150]) {
+          c.beginPath();
+          c.moveTo(toRight ? x : 256 - x, 18);
+          c.lineTo(toRight ? x + 42 : 256 - x - 42, 64);
+          c.lineTo(toRight ? x : 256 - x, 110);
+          c.stroke();
+        }
+      }),
+    });
+  const boards: Record<'left' | 'right', Matrix4[]> = { left: [], right: [] };
+  const board = new Object3D();
+  let lastSign = -Infinity;
+  track.samples.forEach((s, i) => {
+    if (Math.abs(s.curvature) < 1 / SIGN_RADIUS || (i - lastSign) * track.spacing < 9) return;
+    lastSign = i;
+    const turnsRight = s.curvature > 0;
+    const outside = turnsRight ? -1 : 1;
+    board.position.copy(edge(track, i, outside * (s.barrier + 1), 1.7));
+    // Menghadap ke mobil yang datang, sedikit ke arah dalam tikungan.
+    const facing = s.tangent.clone().negate().addScaledVector(s.right, -outside * 0.8);
+    board.rotation.y = Math.atan2(facing.x, facing.z);
+    board.updateMatrix();
+    boards[turnsRight ? 'right' : 'left'].push(board.matrix.clone());
+  });
+
+  return (['left', 'right'] as const).map((direction) => {
+    const matrices = boards[direction];
+    const mesh = new InstancedMesh(geometry, material(direction === 'right'), matrices.length);
+    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    mesh.castShadow = true;
+    return mesh;
+  });
+}
+
+function buildStartGate(track: Track): Group {
+  const group = new Group();
+  const start = track.sample(0);
+  const half = start.halfWidth;
+  group.position.copy(start.position);
+  group.rotation.y = Math.atan2(start.tangent.x, start.tangent.z);
+
+  // Garis start kotak-kotak.
+  const checker = makeTexture(448, 64, (c) => {
+    for (let x = 0; x < 14; x++) {
+      for (let y = 0; y < 2; y++) {
+        c.fillStyle = (x + y) % 2 ? '#111318' : '#ffffff';
+        c.fillRect(x * 32, y * 32, 32, 32);
+      }
+    }
+  });
+  const line = new Mesh(new PlaneGeometry(half * 2, 2), new MeshLambertMaterial({ map: checker }));
+  line.rotation.x = -Math.PI / 2;
+  line.position.y = 0.03;
+  line.receiveShadow = true;
+
+  const pillarMaterial = new MeshStandardMaterial({ color: 0xd8423a, roughness: 0.35 });
+  for (const side of [-1, 1]) {
+    const pillar = new Mesh(tube(0.36, 0.42, 7), pillarMaterial);
+    pillar.position.set(side * (start.barrier + 0.7), 3.5, 0);
+    pillar.castShadow = true;
+    group.add(pillar);
+  }
+  const width = start.barrier * 2 + 2.1;
+  const banner = makeTexture(2048, 192, (c) => {
+    c.fillStyle = '#d8423a';
+    c.fillRect(0, 0, 2048, 192);
+    c.fillStyle = '#fff';
+    c.font = '900 144px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(text.world.gate, 1024, 104);
+  });
+  const beam = new Mesh(new BoxGeometry(width, 2, 0.5), new MeshStandardMaterial({ map: banner, roughness: 0.45 }));
+  beam.position.y = 7;
+  beam.castShadow = true;
+  group.add(line, beam);
+  return group;
+}

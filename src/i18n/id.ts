@@ -1,0 +1,98 @@
+/**
+ * Semua teks dalam bahasa Indonesia. Bentuk objek ini juga menjadi patokan bahasa lain:
+ * TypeScript menolak kamus yang teksnya kurang.
+ */
+export const id = {
+  /** Angka dengan satu desimal, misalnya 2,5 */
+  decimal: new Intl.NumberFormat('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  common: { play: 'Play', back: 'Kembali', settings: 'Setting', menu: 'Menu', vehicle: 'Kendaraan' },
+  home: {
+    map: 'Map',
+    random: 'Acak',
+    randomInfo: 'Map diundi lagi setiap balapan',
+    noRecord: 'belum ada rekor',
+    record: (time: string) => `rekormu ${time}`,
+  },
+  garage: { note: 'Semua kendaraan sama cepat. Seret kendaraan untuk memutarnya.' },
+  settings: {
+    sensitivity: 'Sensitivitas mouse',
+    volume: 'Volume suara',
+    muted: 'Mati',
+    difficulty: 'Kesulitan bot',
+    easy: 'Mudah',
+    medium: 'Sedang',
+    hard: 'Sulit',
+    quality: 'Gambar',
+    auto: 'Otomatis',
+    low: 'Ringan',
+    high: 'Tinggi',
+  },
+  controls: {
+    title: 'Kontrol',
+    throttle: 'Gas',
+    brake: 'Rem, lalu mundur',
+    steer: 'Belok kiri / kanan',
+    camera: 'Putar kamera',
+    reset: 'Kembali ke jalan',
+    pause: 'Jeda',
+  },
+  pause: { title: 'Jeda', resume: 'Lanjut', restart: 'Ulangi balapan' },
+  hud: {
+    unit: 'km/jam',
+    wrongWay: 'Salah arah!',
+    go: 'MULAI!',
+    finish: 'FINIS!',
+    lap: (lap: number, laps: number) => `Putaran ${lap}/${laps}`,
+    left: (distance: string) => `Sisa ${distance}`,
+  },
+  results: {
+    again: 'Balapan lagi',
+    sameMap: 'Ulangi map ini',
+    place: (place: number) => (place === 1 ? 'Kamu juara 1!' : `Kamu posisi ke-${place}`),
+    record: (time: string) => `Rekormu ${time}`,
+    firstRecord: 'Rekor pertamamu di map ini',
+    newRecord: (seconds: string) => `Rekor baru, lebih cepat ${seconds} detik!`,
+    stillRacing: 'masih balapan',
+  },
+  you: 'Kamu',
+  maps: {
+    kota: 'Kota Senja',
+    pantai: 'Pantai Tropis',
+    rawa: 'Rawa Berkabut',
+    gurun: 'Gurun Merah',
+    pegunungan: 'Pegunungan Salju',
+    latihan: 'Sirkuit Latihan',
+  },
+  surfaces: {
+    asphalt: 'Aspal',
+    wood: 'Kayu',
+    dirt: 'Tanah',
+    grass: 'Rumput',
+    sidewalk: 'Trotoar',
+    sand: 'Pasir',
+    bog: 'Rawa',
+    snow: 'Salju',
+    wetSand: 'Pasir basah',
+    drift: 'Gundukan pasir',
+    mud: 'Lumpur',
+    ice: 'Es',
+  },
+  /** `about` untuk halaman pilih kendaraan, `bot` nama lawan yang memakainya. */
+  skins: {
+    burger: { name: 'Mobil Burger', about: 'Roti, daging, selada, dan kentang goreng di bagasi.', bot: 'Keju Kilat' },
+    kayu: { name: 'Mobil Kayu', about: 'Dirakit sendiri dari papan dan gelondongan. Berderit di setiap jalan.', bot: 'Pak Tukang' },
+    klasik: { name: 'Mobil Klasik 1900', about: 'Lampu kuningan, atap kain, dan sopir bertopi tinggi.', bot: 'Opa Antik' },
+    sport: { name: 'Mobil Sport', about: 'Rendah, mengilap, dan paling berisik. Tetap tidak lebih cepat dari kuda.', bot: 'Raja Gaspol' },
+    eskrim: { name: 'Truk Es Krim', about: 'Cone raksasa di atap dan lagu manis di sepanjang jalan.', bot: 'Paman Vanila' },
+    kuda: { name: 'Kuda', about: 'Tenaga satu kuda, secara harfiah.', bot: 'Koboi Kopi' },
+    sepeda: { name: 'Sepeda', about: 'Dikayuh sekuat tenaga, lengkap dengan keranjang.', bot: 'Gowes Terus' },
+    motor: { name: 'Motor', about: 'Merebah di tikungan, menunduk di jalan lurus.', bot: 'Bang Gas' },
+    skateboard: { name: 'Skateboard', about: 'Empat roda kecil dan banyak keberanian.', bot: 'Skate Santuy' },
+    pelari: { name: 'Pelari', about: 'Tanpa mesin, tanpa roda, hanya sepasang sepatu.', bot: 'Lari Pagi' },
+  },
+  /** Tulisan di dalam dunia 3D. */
+  world: {
+    gate: 'START  •  FINIS',
+    shops: ['KOPI SENJA', 'ROTI & BUNGA', 'BUKU LAMA', 'WARUNG 24', 'TOKO SEPEDA', 'MIE AYAM', 'CUKUR RAPI', 'ES KRIM'],
+  },
+};

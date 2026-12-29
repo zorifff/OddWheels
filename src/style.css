@@ -1,0 +1,137 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #a9dcf5; }
+body { font-family: system-ui, 'Segoe UI', sans-serif; color: #fff; user-select: none; }
+body[data-screen='playing'] { cursor: none; }
+#game { display: block; width: 100vw; height: 100vh; }
+
+/* Informasi saat balapan */
+.hud { position: fixed; pointer-events: none; text-shadow: 0 2px 6px rgb(0 0 0 / 55%); }
+body:not([data-screen='playing'], [data-screen='paused']) .hud { display: none; }
+
+#race-info {
+  left: 20px; top: 20px; min-width: 190px; padding: 14px 20px; border-radius: 14px;
+  background: rgb(18 32 44 / 45%); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+#position { font-size: 72px; font-weight: 900; line-height: 0.95; }
+#total { font-size: 34px; font-weight: 800; }
+#map { margin-top: 6px; font-size: 17px; font-weight: 600; }
+#lap, #left, #time { font-size: 20px; }
+#standings { margin: 14px 0 0; padding: 0; list-style-position: inside; font-size: 16px; font-weight: 600; line-height: 1.55; }
+#standings .me { color: #ffd84d; font-weight: 800; }
+
+#speed-info { right: 28px; bottom: 24px; text-align: right; }
+#speed { font-size: 72px; font-weight: 800; line-height: 0.95; font-variant-numeric: tabular-nums; }
+.unit { font-size: 18px; font-weight: 600; }
+#surface { margin-top: 6px; font-size: 16px; font-weight: 600; }
+#surface.slow { color: #ffd84d; }
+
+#announce, #warning { left: 0; right: 0; text-align: center; }
+#announce { top: 14vh; }
+#title { margin-top: 6px; font-size: 28px; font-weight: 800; }
+#message { font-size: clamp(72px, 16vh, 150px); font-weight: 900; line-height: 1; }
+#warning { top: 38vh; font-size: 34px; font-weight: 800; color: #ffd84d; }
+
+/* Layar menu: panel di atas gambar 3D yang tetap bergerak */
+.overlay {
+  position: fixed; inset: 0; display: flex; justify-content: center; overflow-y: auto;
+  padding: 24px 5vw; background: rgb(18 32 44 / 68%);
+}
+/* Menu pilihan map: setiap baris bergambar rute aslinya */
+.picker { position: relative; }
+#map-choice { width: 100%; }
+#map-label { margin-right: auto; }
+#map-choice::after {
+  content: ''; align-self: center; width: 9px; height: 9px; margin: -5px 3px 0 -4px;
+  border: solid #ffd84d; border-width: 0 3px 3px 0; transform: rotate(45deg); transition: transform 0.16s, margin 0.16s;
+}
+#map-choice[aria-expanded='true']::after { margin-top: 5px; transform: rotate(225deg); }
+#map-list {
+  position: absolute; z-index: 2; left: 0; right: 0; top: calc(100% + 8px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px; border-radius: 16px; background: #12202c; box-shadow: 0 18px 44px rgb(0 0 0 / 45%);
+  scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 35%) transparent; transform-origin: top; animation: unfold 0.14s ease-out;
+}
+#map-list.up { top: auto; bottom: calc(100% + 8px); transform-origin: bottom; }
+@keyframes unfold { from { opacity: 0; transform: scaleY(0.92); } }
+#map-list [role='option'] { display: flex; align-items: center; gap: 14px; padding: 6px; border-radius: 11px; cursor: pointer; }
+#map-list .active { background: rgb(255 255 255 / 16%); }
+#map-list [aria-selected='true'] { background: #ffd84d; color: #12202c; }
+#map-list [aria-selected='true'].active { background: #ffe48a; }
+#map-list svg { flex: none; width: 64px; height: 44px; border-radius: 8px; }
+#map-list path { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#map-list .edge { stroke: rgb(18 32 44 / 70%); stroke-width: 5.6; }
+#map-list b, #map-list small { display: block; }
+#map-list b { font-size: 17px; font-weight: 800; line-height: 1.25; }
+#map-list small { font-size: 13.5px; opacity: 0.82; }
+@media (prefers-reduced-motion: reduce) { #map-list { animation: none; } }
+
+/* Panel di kiri, kendaraan tampil di kanan */
+.overlay.side {
+  justify-content: flex-start;
+  background: linear-gradient(90deg, rgb(18 32 44 / 88%), rgb(18 32 44 / 72%) 36%, transparent 60%);
+}
+.stage { cursor: grab; touch-action: none; }
+.stage:active { cursor: grabbing; }
+/* margin auto menengahkan panel, tapi tetap bisa digulir di layar pendek */
+.panel { display: grid; gap: 14px; width: min(430px, 100%); margin: auto 0; cursor: default; }
+.panel.narrow { width: min(320px, 100%); }
+.panel h1, .panel h2, .panel h3, .panel p { margin: 0; }
+.panel h1 { margin-bottom: 14px; font-size: clamp(56px, 9vw, 104px); font-weight: 900; line-height: 0.95; }
+.panel h2 { font-size: 46px; font-weight: 900; line-height: 1.05; }
+.panel h3 { margin-top: 8px; font-size: 19px; font-weight: 800; }
+.panel p { font-size: 17px; line-height: 1.4; }
+.panel .note { font-size: 15px; color: #cdd8e0; }
+
+button {
+  padding: 13px 24px; border: 0; border-radius: 12px; cursor: pointer;
+  background: #d8423a; color: #fff; font: inherit; font-size: 20px; font-weight: 800;
+}
+button:hover { background: #e8564d; }
+button.secondary { background: rgb(255 255 255 / 18%); }
+button.secondary:hover { background: rgb(255 255 255 / 28%); }
+button:focus-visible { outline: 3px solid #ffd84d; outline-offset: 3px; }
+#play { padding: 18px 24px; font-size: 28px; }
+button.split { display: flex; justify-content: space-between; gap: 16px; }
+#home-skin, #map-name { color: #ffd84d; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.buttons button { flex: 1 1 auto; white-space: nowrap; }
+
+.field { display: flex; align-items: center; gap: 12px; margin: 0; padding: 0; border: 0; font-size: 17px; font-weight: 600; }
+.field > span:first-child { flex: 1; }
+.field input[type='range'] { width: 160px; accent-color: #ffd84d; cursor: pointer; }
+.field output { width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+.choice legend { float: left; flex: 1; padding: 0; }
+.choice label { position: relative; cursor: pointer; }
+.choice input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.choice label span { display: block; padding: 8px 14px; border-radius: 9px; background: rgb(255 255 255 / 18%); }
+.choice label:hover span { background: rgb(255 255 255 / 28%); }
+.choice input:checked + span { background: #ffd84d; color: #12202c; }
+.choice input:focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+.panel dl { display: grid; grid-template-columns: repeat(2, auto 1fr); gap: 8px 14px; margin: 0 0 8px; font-size: 16px; }
+.panel dt { font-weight: 800; color: #ffd84d; }
+.panel dd { margin: 0; }
+
+#garage-about { min-height: 2.8em; }
+#garage-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+#garage-cards label { position: relative; cursor: pointer; }
+#garage-cards input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#garage-cards div { height: 100%; padding: 6px 4px 9px; border-radius: 12px; background: rgb(255 255 255 / 14%); text-align: center; }
+#garage-cards label:hover div { background: rgb(255 255 255 / 24%); }
+#garage-cards input:checked + div { background: #ffd84d; color: #12202c; }
+#garage-cards input:focus-visible + div { outline: 3px solid #fff; outline-offset: 2px; }
+#garage-cards img { display: block; width: 100%; height: auto; }
+#garage-cards span { display: block; font-size: 13px; font-weight: 700; line-height: 1.2; }
+
+#results-time { font-size: 40px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+#results-record.new { color: #ffd84d; font-weight: 700; }
+#results table { width: 100%; border-collapse: collapse; font-size: 17px; font-variant-numeric: tabular-nums; }
+#results td { padding: 2px 8px; }
+#results td:first-child { width: 28px; font-weight: 800; text-align: right; }
+#results td:nth-child(2) { width: 68px; }
+#results td:last-child { text-align: right; white-space: nowrap; }
+#results img { display: block; width: 52px; height: auto; }
+#results .me { background: rgb(255 216 77 / 18%); color: #ffd84d; font-weight: 800; }
+
+@media (max-width: 900px) {
+  .overlay.side { justify-content: center; background: rgb(18 32 44 / 60%); }
+}

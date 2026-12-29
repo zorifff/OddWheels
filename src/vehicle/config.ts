@@ -1,0 +1,67 @@
+/**
+ * Angka-angka yang menentukan rasa mengemudi.
+ * SEMUA kendaraan memakai angka yang sama, jadi skin tidak memengaruhi performa.
+ * Satuan: meter, detik, radian.
+ */
+export const VEHICLE = {
+  /** 156 km/jam */
+  maxSpeed: 156 / 3.6,
+  maxReverseSpeed: 8,
+  acceleration: 18,
+  brakePower: 38,
+  /** Perlambatan saat gas dilepas. */
+  coastDrag: 4,
+  /** Perlambatan saat melaju di atas batas kecepatan permukaan (misalnya masuk rumput). */
+  overspeedDrag: 16,
+  /** Radius putar terkecil saat pelan. */
+  minTurnRadius: 6,
+  /** Batas gaya belok. Makin besar, makin tajam bisa menikung di kecepatan tinggi. */
+  corneringPower: 22,
+  /**
+   * Gigitan tambahan di awal belokan. Membuat geseran cepat terasa sigap saat ngebut,
+   * tapi habis kalau setir ditahan, jadi tikungan panjang tetap butuh rem.
+   * Hanya terasa di kecepatan tinggi, supaya mobil tidak liar saat pelan.
+   */
+  turnInBonus: 20,
+  /** Lama gigitan itu habis saat setir ditahan penuh, dan lama pulihnya saat lurus (detik). */
+  turnInFade: 0.6,
+  turnInRecover: 0.35,
+  /** Seberapa cepat gerakan menyamping (slip) hilang. */
+  gripRecovery: 10,
+  /** Kecepatan setir berputar dari lurus ke penuh, per detik. */
+  steerSpeed: 12,
+  /** Radius tabrakan, sama untuk semua skin. */
+  collisionRadius: 1.3,
+} as const;
+
+export interface Surface {
+  /** Pengali kecepatan maksimal. */
+  speed: number;
+  /** Pengali cengkeraman untuk belok dan rem. */
+  grip: number;
+}
+
+export const SURFACES = {
+  asphalt: { speed: 1, grip: 1 },
+  wood: { speed: 1, grip: 0.9 },
+  dirt: { speed: 1, grip: 0.9 },
+  // Di luar jalan
+  grass: { speed: 0.4, grip: 0.65 },
+  sidewalk: { speed: 0.5, grip: 0.8 },
+  sand: { speed: 0.38, grip: 0.6 },
+  bog: { speed: 0.32, grip: 0.55 },
+  snow: { speed: 0.4, grip: 0.5 },
+  // Rintangan di tengah jalan
+  wetSand: { speed: 0.65, grip: 0.75 },
+  drift: { speed: 0.6, grip: 0.65 },
+  mud: { speed: 0.55, grip: 0.5 },
+  ice: { speed: 1, grip: 0.35 },
+} as const satisfies Record<string, Surface>;
+
+export type SurfaceName = keyof typeof SURFACES;
+
+const names = new Map<Surface, SurfaceName>(Object.entries(SURFACES).map(([name, surface]) => [surface, name as SurfaceName]));
+
+export function surfaceName(surface: Surface): SurfaceName {
+  return names.get(surface)!;
+}

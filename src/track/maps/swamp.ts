@@ -1,0 +1,53 @@
+import { roundedPath } from '../roundedPath';
+import type { TrackDefinition } from '../Track';
+
+/** Jalan tanah berkelok di tengah kabut, dengan lumpur licin dan jembatan kayu sempit. */
+export const swampTrack: TrackDefinition = {
+  id: 'rawa',
+  theme: 'swamp',
+  roadHalfWidth: 7,
+  shoulderWidth: 5,
+  laps: 1,
+  road: 'dirt',
+  offRoad: 'bog',
+  patches: [
+    { surface: 'mud', at: 110, length: 40, lateral: -3.5, width: 7 },
+    { surface: 'mud', at: 262, length: 34, lateral: 3.5, width: 7 },
+    { surface: 'mud', at: 402, length: 30, lateral: -3.5, width: 7 },
+    { surface: 'mud', at: 535, length: 38, lateral: 3.5, width: 7 },
+    { surface: 'mud', at: 915, length: 44, lateral: 0, width: 16 },
+    { surface: 'mud', at: 1045, length: 36, lateral: -3.5, width: 7 },
+    { surface: 'mud', at: 1185, length: 36, lateral: 3.5, width: 7 },
+    { surface: 'mud', at: 1310, length: 48, lateral: -3, width: 8 },
+    { surface: 'mud', at: 1585, length: 36, lateral: 3.5, width: 7 },
+    { surface: 'mud', at: 1855, length: 44, lateral: -3.5, width: 7 },
+    { surface: 'mud', at: 2010, length: 40, lateral: 3.5, width: 7 },
+    { surface: 'mud', at: 2135, length: 40, lateral: -3.5, width: 7 },
+    { surface: 'mud', at: 2405, length: 36, lateral: 3.5, width: 7 },
+  ],
+  bridges: [
+    { from: 635, to: 680, halfWidth: 4.2 },
+    { from: 1440, to: 1490, halfWidth: 4.2 },
+    { from: 1705, to: 1740, halfWidth: 4.2 },
+  ],
+  points: roundedPath([
+    [0, 0, 0],
+    [0, 200, 40],
+    [-110, 270, 34],
+    [-90, 400, 36],
+    [30, 460, 40],
+    [180, 420, 32],
+    [170, 300, 30],
+    [290, 230, 36],
+    [410, 290, 34],
+    [510, 210, 38],
+    [480, 60, 40],
+    [330, 60, 30],
+    [270, -60, 32],
+    [380, -150, 36],
+    [330, -290, 40],
+    [170, -260, 34],
+    [100, -140, 30],
+    [0, -190, 36],
+  ]),
+};
