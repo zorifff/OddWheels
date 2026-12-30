@@ -230,9 +230,14 @@ export class PlantBuilder {
   }
 
   /** Segumpal dedaunan bulat. Bagian bawahnya lebih gelap, seperti tertutup bayangannya sendiri. */
-  clump(x: number, y: number, z: number, radius: number, color: number, cards = 26, squash = 0.85): this {
+  clump(x: number, y: number, z: number, radius: number, color: number, cards = 26, squash = 0.85, round = 2): this {
+    this.solid(new IcosahedronGeometry(radius * 0.7, round).scale(1, squash, 1).translate(x, y, z), new Color(color).multiplyScalar(0.34).getHex(), undefined, 0.02);
+    return this.crown(x, y, z, radius, color, cards, squash);
+  }
+
+  /** Kartu daun di sekeliling sebuah gumpalan, tanpa intinya. */
+  crown(x: number, y: number, z: number, radius: number, color: number, cards: number, squash = 0.85): this {
     const center = new Vector3(x, y, z);
-    this.solid(new IcosahedronGeometry(radius * 0.7, 2).scale(1, squash, 1).translate(x, y, z), new Color(color).multiplyScalar(0.34).getHex(), undefined, 0.02);
     for (let i = 0; i < cards; i++) {
       const height = 1 - ((i + 0.5) / cards) * 1.85;
       const turn = i * 2.4 + this.random() * 0.6;

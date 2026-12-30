@@ -4,12 +4,12 @@ import { peak, rock } from './rocks';
 import type { SceneryKit } from './SceneryKit';
 
 /** Pohon rindang dengan beberapa gumpal tajuk yang bersusun. */
-export const broadleaf = (leaf: number, bark: number, spread = 1) => (plant: PlantBuilder) => {
+export const broadleaf = (leaf: number, bark: number, spread = 1, round = 2) => (plant: PlantBuilder) => {
   plant.trunk(3.4, 0.36, 0.2, bark);
-  plant.clump(0, 4.7, 0, 1.9 * spread, leaf, 30);
+  plant.clump(0, 4.7, 0, 1.9 * spread, leaf, 30, 0.85, round);
   for (let i = 0; i < 4; i++) {
     const turn = i * 1.7 + plant.random();
-    plant.clump(Math.cos(turn) * 1.35 * spread, 3.6 + plant.random() * 1.1, Math.sin(turn) * 1.35 * spread, 1.25 * spread, leaf, 17);
+    plant.clump(Math.cos(turn) * 1.35 * spread, 3.6 + plant.random() * 1.1, Math.sin(turn) * 1.35 * spread, 1.25 * spread, leaf, 17, 0.85, round);
   }
 };
 

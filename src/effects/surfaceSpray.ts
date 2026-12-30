@@ -29,6 +29,15 @@ export function sprayFor(surface: SurfaceName, theme: Theme): Spray {
         dust: { color: 0x9c8060, rate: 34, size: 0.75 },
         bits: [{ grain: 'clod', color: 0x5f482f, rate: 24, size: 0.121, lift: 2.5 }],
       };
+    // Debu tebal dan batu kecil yang melompat lebih tinggi dari gumpalan tanah.
+    case 'gravel':
+      return {
+        dust: { color: 0xb8ab95, rate: 52, size: 0.95 },
+        bits: [
+          { grain: 'clod', color: 0x7a7064, rate: 95, size: 0.115, lift: 4.6 },
+          { grain: 'clod', color: 0xb1a692, rate: 60, size: 0.085, lift: 5.6 },
+        ],
+      };
     case 'sidewalk':
       return {
         dust: { color: 0xb5adb0, rate: 27, size: 0.6 },

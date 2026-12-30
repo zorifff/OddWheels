@@ -11,6 +11,9 @@ export const cliffTrack: TrackDefinition = {
   laps: 1,
   road: 'asphalt',
   offRoad: 'grass',
+  // Aspalnya habis di kaki tanjakan, dan baru kembali setelah jembatan.
+  stretches: [{ from: 330, to: 1092, surface: 'gravel' }],
+  bridges: [{ from: 1092, to: 1342, halfWidth: 4.8, suspended: true }],
   points: withHeights(
     // Kanan pemain di garis start adalah x negatif, jadi rute ini berputar ke kanan.
     roundedPath([
@@ -42,7 +45,10 @@ export const cliffTrack: TrackDefinition = {
       [640, 21],
       [760, 25],
       [1060, 45],
-      // Punggung bukit, dan nanti jembatan gantungnya.
+      // Punggung bukit, lalu jembatan gantung yang melengkung turun di tengahnya.
+      [1100, 45],
+      [1217, 41],
+      [1334, 45],
       [1540, 45],
       // Turunan.
       [1900, 22],

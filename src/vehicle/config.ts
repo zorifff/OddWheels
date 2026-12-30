@@ -53,6 +53,7 @@ export const SURFACES = {
   asphalt: { speed: 1, grip: 1 },
   wood: { speed: 1, grip: 0.9 },
   dirt: { speed: 1, grip: 0.9 },
+  gravel: { speed: 1, grip: 0.92 },
   // Di luar jalan
   grass: { speed: 0.4, grip: 0.65 },
   sidewalk: { speed: 0.5, grip: 0.8 },

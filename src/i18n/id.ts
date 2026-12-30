@@ -26,6 +26,9 @@ export const id = {
     auto: 'Otomatis',
     low: 'Ringan',
     high: 'Tinggi',
+    shake: 'Goyangan kamera',
+    on: 'Hidup',
+    off: 'Mati',
   },
   controls: {
     title: 'Kontrol',
@@ -71,6 +74,7 @@ export const id = {
     asphalt: 'Aspal',
     wood: 'Kayu',
     dirt: 'Tanah',
+    gravel: 'Kerikil',
     grass: 'Rumput',
     sidewalk: 'Trotoar',
     sand: 'Pasir',

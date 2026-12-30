@@ -7,17 +7,27 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Noise halus 0..1. Dengan `wrap`, polanya berulang setiap `wrap` satuan, jadi bisa dipakai sebagai ubin. */
 export function noise(x: number, y: number, wrap = SIZE): number {
-  const [x0, y0] = [Math.floor(x), Math.floor(y)];
-  const [tx, ty] = [smooth(x - x0), smooth(y - y0)];
-  const at = (cx: number, cy: number) => TABLE[(((cx % wrap) + wrap) % wrap) + (((cy % wrap) + wrap) % wrap) * SIZE];
-  const top = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * tx;
-  const bottom = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * tx;
+  // Dipanggil jutaan kali saat memuat map, jadi ditulis tanpa larik dan fungsi kecil.
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const tx = smooth(x - x0);
+  const ty = smooth(y - y0);
+  const left = ((x0 % wrap) + wrap) % wrap;
+  const right = (((x0 + 1) % wrap) + wrap) % wrap;
+  const near = (((y0 % wrap) + wrap) % wrap) * SIZE;
+  const far = ((((y0 + 1) % wrap) + wrap) % wrap) * SIZE;
+  const a = TABLE[left + near];
+  const b = TABLE[left + far];
+  const top = a + (TABLE[right + near] - a) * tx;
+  const bottom = b + (TABLE[right + far] - b) * tx;
   return top + (bottom - top) * ty;
 }
 
 /** Beberapa lapis noise: bentuk besar ditambah rincian yang makin kecil. Hasilnya 0..1. */
 export function fbm(x: number, y: number, octaves: number, wrap = SIZE): number {
-  let [sum, weight, total] = [0, 1, 0];
+  let sum = 0;
+  let weight = 1;
+  let total = 0;
   for (let i = 0; i < octaves; i++) {
     const scale = 2 ** i;
     // Digeser per lapis supaya sudut-sudutnya tidak bertumpuk di titik yang sama.

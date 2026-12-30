@@ -6,6 +6,7 @@ import { adjustSkill, DEFAULT_DIFFICULTY, type Difficulty } from '../race/diffic
 import { Race } from '../race/Race';
 import { Racer } from '../race/Racer';
 import type { RacingLine } from '../race/racingLine';
+import type { BridgeSway } from '../track/BridgeSway';
 import { buildMap, builtMaps, type BuiltMap } from '../track/buildMap';
 import { THEMES, type Theme } from '../track/themes';
 import { slopeAt, type Track, type TrackDefinition } from '../track/Track';
@@ -13,9 +14,11 @@ import type { Hud } from '../ui/Hud';
 import { createNameTag, fadeNameTag } from '../vehicle/nameTag';
 import { drawBotSkins, SKINS, type Skin } from '../vehicle/skins';
 import type { VehicleModel } from '../vehicle/VehicleModel';
+import { SURFACES } from '../vehicle/config';
 import { forwardSpeed } from '../vehicle/VehiclePhysics';
 import type { Soundscape } from '../audio/Soundscape';
 import { Particles } from '../effects/Particles';
+import { rattleAt } from '../effects/rattle';
 import { VehicleSpray } from '../effects/VehicleSpray';
 import { WindLines } from '../effects/WindLines';
 import { breathe } from './breathe';
@@ -29,6 +32,8 @@ import { redrawText } from './worldText';
 
 /** Fisika selalu maju 1/60 detik, jadi rasa mengemudi sama di monitor 60 Hz maupun 144 Hz. */
 const STEP = 1 / 60;
+/** Bagian getaran kendaraan yang ikut terasa di kamera. */
+const CAMERA_RATTLE = 0.45;
 const NO_MOUSE = { x: 0, y: 0 };
 /** Kecepatan pura-pura di menu, supaya kaki dan roda kendaraan terlihat bergerak. */
 const SHOWCASE_SPEED = 9;
@@ -67,6 +72,10 @@ export class Game {
   private adaptive = new AdaptiveResolution();
   private follow = new FollowCamera();
   private line!: RacingLine;
+  /** Goyangan jembatan gantung, kalau map ini punya. */
+  private sway?: BridgeSway;
+  /** Kamera ikut bergoyang di jembatan dan bergetar di kerikil. */
+  private cameraShake = true;
   /** Jalan dan pemandangan map yang sedang dimuat. */
   private scenery = new Group();
   /** Bertambah setiap kali map diminta, supaya pemuatan yang sudah disusul berhenti sendiri. */
@@ -133,12 +142,13 @@ export class Game {
     return true;
   }
 
-  private enterMap({ track, line, scenery }: BuiltMap): void {
+  private enterMap({ track, line, sway, scenery }: BuiltMap): void {
     this.world.scene.remove(this.scenery);
     releaseScene(this.scenery);
     this.warm = false;
     this.track = track;
     this.line = line;
+    this.sway = sway;
     this.scenery = scenery;
     this.world.scene.add(scenery);
     const { definition } = track;
@@ -236,6 +246,10 @@ export class Game {
     this.follow.sensitivity = value;
   }
 
+  setCameraShake(on: boolean): void {
+    this.cameraShake = on;
+  }
+
   setQuality(quality: Quality): void {
     this.quality = quality;
     this.adaptive.reset();
@@ -246,7 +260,9 @@ export class Game {
 
   /** Kualitas ringan menyembunyikan rumput dan hiasan kecil. */
   private applyDetail(): void {
-    for (const mesh of this.scenery.children) if (mesh.userData.detail) mesh.visible = this.quality !== 'ringan';
+    this.scenery.traverse((mesh) => {
+      if (mesh.userData.detail) mesh.visible = this.quality !== 'ringan';
+    });
   }
 
   private resize(): void {
@@ -309,6 +325,27 @@ export class Game {
     root.rotation.set(-Math.atan(ahead), heading, Math.atan(left));
   }
 
+  /** Kendaraan ikut naik turun bersama jembatan, lalu bergetar di atas papannya dan di kerikil. Hanya gambarnya, fisikanya tidak tahu apa-apa. */
+  private shake({ root }: VehicleModel, racer: Racer, seed: number): void {
+    const { position, rotation } = root;
+    const heading = rotation.y;
+    if (this.sway) {
+      const { x, z } = position;
+      const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+      const { sway } = this;
+      const { x: driftX, z: driftZ } = sway.drift(x, z);
+      position.set(x + driftX, position.y + sway.lift(x, z), z + driftZ);
+      rotation.x -= (sway.lift(x + sin, z + cos) - sway.lift(x - sin, z - cos)) / 2;
+      rotation.z += (sway.lift(x + cos, z - sin) - sway.lift(x - cos, z + sin)) / 2;
+    }
+    const rough = this.track.isSuspended(racer.at.index) ? 'bridge' : racer.surface === SURFACES.gravel ? 'gravel' : null;
+    const rattle = rattleAt(rough, forwardSpeed(racer.state), gameTime.value, seed);
+    if (racer === this.player && this.cameraShake) this.playerPosition.copy(position).setY(position.y + rattle.lift * CAMERA_RATTLE);
+    position.y += rattle.lift;
+    rotation.x += rattle.pitch;
+    rotation.z += rattle.roll;
+  }
+
   private drawShowcase(dt: number): void {
     const player = this.models[this.models.length - 1];
     const { x, y, z, heading } = this.player.state;
@@ -329,17 +366,19 @@ export class Game {
   private draw(dt: number): void {
     // Haluskan gerakan di antara dua langkah fisika.
     const t = this.accumulator / STEP;
+    if (this.sway && dt > 0) this.sway.update(this.race.racers.map(({ state }) => ({ x: state.x, z: state.z, speed: Math.abs(forwardSpeed(state)) })), dt);
     this.race.racers.forEach((racer, i) => {
       const { previous: a, state: b } = racer;
       const model = this.models[i];
       model.root.visible = true;
       model.root.position.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
       this.tilt(model, racer, a.heading + (b.heading - a.heading) * t);
+      if (racer === this.player) this.playerPosition.copy(model.root.position);
+      this.shake(model, racer, i * 1.7);
       if (dt > 0) {
         model.animate({ speed: forwardSpeed(b), steer: b.steer }, dt);
         this.spray.update(racer, this.racerSkins[i].stance, this.follow.camera.position, dt);
       }
-      if (racer === this.player) this.playerPosition.copy(model.root.position);
     });
 
     const { state } = this.player;

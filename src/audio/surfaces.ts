@@ -22,6 +22,7 @@ export const SURFACE_SOUNDS: Record<SurfaceName, SurfaceSound> = {
   asphalt: { mix: { hum: 0.5, hiss: 0.28 }, footing: 'hard', grippy: true },
   wood: { mix: { hum: 0.35, planks: 1.1 }, footing: 'wood', enter: 'thunk' },
   dirt: { mix: { hum: 0.55, gravel: 0.5 }, footing: 'soft' },
+  gravel: { mix: { hum: 0.4, hiss: 0.12, gravel: 1.05 }, footing: 'soft' },
   grass: { mix: { hum: 0.45, swish: 0.85 }, footing: 'soft', enter: 'bump' },
   sidewalk: { mix: { hum: 0.4, hiss: 0.2, planks: 0.4 }, footing: 'hard', enter: 'bump', grippy: true },
   sand: { mix: { hum: 0.35, gravel: 0.95 }, footing: 'soft', enter: 'bump' },
@@ -43,6 +44,8 @@ export interface Contact {
   scrape: number;
   /** Tarikan angin di belakang lawan, 0..1. */
   slipstream: number;
+  /** Terbuka terhadap angin, 0..1. Penuh di jembatan gantung. */
+  exposure: number;
   /** Seberapa beroda kendaraannya: ban karet 1, tapal kuda 0. */
   tyres: number;
 }
@@ -84,7 +87,7 @@ export class SurfaceVoice {
   }
 
   update(contact: Contact): void {
-    const { surface, speed, slide, brake, scrape, slipstream, tyres } = contact;
+    const { surface, speed, slide, brake, scrape, slipstream, exposure, tyres } = contact;
     const { mix, enter } = SURFACE_SOUNDS[surface];
     const pace = clamp(speed / VEHICLE.maxSpeed);
     // Kaki tidak menggelinding, jadi suara jalannya datang dari langkah.
@@ -98,8 +101,9 @@ export class SurfaceVoice {
     this.layers.planks.rate.set(0.15 + speed / 9);
 
     // Di belakang lawan angin menderu lebih keras dan lebih tinggi, jadi tarikannya juga terdengar.
-    this.wind.gain.set(pace ** 2.2 * (0.5 + slipstream * 0.55), 0.15);
-    this.wind.tone.set(300 + pace * 500 + slipstream * 450, 0.15);
+    // Di jembatan angin bertiup dari samping, jadi terdengar juga saat pelan, dan nadanya lebih rendah.
+    this.wind.gain.set(pace ** 2.2 * (0.5 + slipstream * 0.55) + exposure * (0.22 + pace * 0.3), exposure ? 0.5 : 0.15);
+    this.wind.tone.set(300 + pace * 500 + slipstream * 450 - exposure * 160 * pace, 0.15);
     const squeal = squealLevel(contact);
     this.squeal.gain.set(squeal * 0.4, squeal > 0 ? 0.03 : 0.07);
     this.squeal.rate.set(0.84 + pace * 0.2 + slide * 0.08);

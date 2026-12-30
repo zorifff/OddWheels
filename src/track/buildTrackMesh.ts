@@ -24,8 +24,10 @@ import { noise } from '../core/noise';
 import { tube } from '../core/smooth';
 import { groundTexture, type GroundKind } from '../core/textures';
 import type { SurfaceName } from '../vehicle/config';
+import type { BridgeSway } from './BridgeSway';
 import { groundMaterial } from './groundMaterial';
 import { RibbonBatch, type RibbonPoint } from './RibbonBatch';
+import { buildSuspensionBridge } from './suspensionBridge';
 import { THEMES, type Theme } from './themes';
 import type { Patch, Track } from './Track';
 
@@ -44,6 +46,9 @@ const CURB_RADIUS = 90;
 const SIGN_RADIUS = 62;
 /** Jalan dipotong per sekian sampel (~2 m), supaya bagian di belakang kamera tidak ikut digambar. */
 const CHUNK = 56;
+/** Aspal berganti kerikil sejauh ini sebelum dan sesudah batasnya. */
+const GRAVEL_FADE = 7;
+const GRAVEL = 0x9c8f7c;
 
 const UP = new Vector3(0, 1, 0);
 const color = (hex: number) => new Color(hex);
@@ -52,6 +57,19 @@ const color = (hex: number) => new Color(hex);
 function edge(track: Track, index: number, offset: number, lift: number): Vector3 {
   const s = track.sample(index);
   return s.position.clone().addScaledVector(s.right, offset).setY(s.position.y + lift);
+}
+
+/** Seberapa penuh kerikil menutupi jalan di sebuah sampel: 1 = kerikil, 0 = aspal. Ujungnya menipis, kecuali yang bertemu jembatan. */
+function gravelAt(track: Track, index: number): number {
+  const at = index * track.spacing;
+  let cover = 0;
+  for (const { from, to, surface } of track.definition.stretches ?? []) {
+    if (surface !== 'gravel') continue;
+    const start = MathUtils.smoothstep(at, from - GRAVEL_FADE, from + GRAVEL_FADE);
+    const end = track.sample(Math.round((to + 4) / track.spacing)).onBridge ? (at <= to + 4 ? 1 : 0) : 1 - MathUtils.smoothstep(at, to - GRAVEL_FADE, to + GRAVEL_FADE);
+    cover = Math.max(cover, start * end);
+  }
+  return cover;
 }
 
 function makeTexture(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void): CanvasTexture {
@@ -85,7 +103,7 @@ function roadNormal(track: Track, index: number): Vector3 {
 type CrossSection = [offset: number, lift: number, color: Color, alpha?: number][];
 
 /** Membangun seluruh jalan dari data lintasan: permukaan, garis, curb, rintangan, pagar, panah, dan gerbang. */
-export function buildTrackMesh(track: Track): Group {
+export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
   const group = new Group();
   const theme: Theme = THEMES[track.definition.theme];
   const { definition } = track;
@@ -96,9 +114,15 @@ export function buildTrackMesh(track: Track): Group {
     road: texturedMaterial(theme.roadKind, 0.55, { roughness: theme.roadKind === 'soil' ? 1 : 0.86 }),
     shoulder: groundMaterial(theme.groundKind),
     wood: texturedMaterial('wood', 0.8, { roughness: 0.85 }),
+    hanging: sway?.apply(texturedMaterial('wood', 0.8, { roughness: 0.85 })),
     rail: theme.railKind === 'wood'
       ? texturedMaterial('wood', 0.8, { roughness: 0.9, side: DoubleSide })
       : new MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35, side: DoubleSide }),
+  };
+  const gravel = definition.stretches && {
+    solid: texturedMaterial('gravel', 1, { roughness: 1 }),
+    // Kerikil tipis yang berserakan di atas aspal.
+    scatter: texturedMaterial('gravel', 1, { roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
   };
   const patchMaterials = new Map<SurfaceName, Material>(
     patchKinds.map((name) => {
@@ -129,6 +153,21 @@ export function buildTrackMesh(track: Track): Group {
     const cells: [number, Color][] = [[-1, dusty], [-0.86, base], [-0.6, worn], [-0.4, worn], [-0.18, base], [0.18, base], [0.4, worn], [0.6, worn], [0.86, base], [1, dusty]];
     return cells.map(([t, tint]) => [t * half, 0, tint]);
   };
+  /** Kerikil: padat dan terang di jalur ban, menumpuk di tengah dan di tepi. */
+  const gravelSection = (i: number, cover: number): CrossSection => {
+    const { halfWidth: half, position } = track.sample(i);
+    const base = color(GRAVEL).multiplyScalar(0.9 + noise(position.x / 11 + 30, position.z / 11 + 30) * 0.2);
+    const packed = base.clone().lerp(shoulderColor, 0.25).multiplyScalar(1.1);
+    const loose = base.clone().multiplyScalar(0.84);
+    const cells: [number, number, Color][] = [
+      [-1, 0.01, verge], [-0.88, 0.05, loose], [-0.66, 0, packed], [-0.36, 0, packed], [-0.1, 0.04, loose],
+      [0.1, 0.04, loose], [0.36, 0, packed], [0.66, 0, packed], [0.88, 0.05, loose], [1, 0.01, verge],
+    ];
+    return cells.map(([t, lift, tint], k) => {
+      const alpha = cover === 1 ? 1 : MathUtils.clamp(cover * 1.7 - noise(i / 1.7 + 12, k * 1.9 + 4) * 0.7, 0, 1);
+      return [t * half, 0.015 + lift * cover, tint, alpha];
+    });
+  };
   const shoulderSection = (i: number, side: number): CrossSection => {
     const { halfWidth: half, barrier } = track.sample(i);
     const cells: CrossSection = [
@@ -136,8 +175,8 @@ export function buildTrackMesh(track: Track): Group {
       [side * Math.min(half + 1.3, barrier), -0.03, shoulderColor],
       [side * (barrier + 0.8), -0.1, shoulderColor],
     ];
-    // Tanah di map berbukit sedikit lebih rendah, jadi bahunya diteruskan miring sampai masuk ke dalamnya.
-    if (hilly) cells.push([side * (barrier + 4.5), -1.5, shoulderColor]);
+    // Di map berbukit bahunya diteruskan ke bawah, menjadi bibir jurang yang masuk ke dalam tanah.
+    if (hilly) cells.push([side * (barrier + 1.7), -1, shoulderColor], [side * (barrier + 2.7), -6.5, shoulderColor]);
     return side < 0 ? cells.reverse() : cells;
   };
 
@@ -159,7 +198,10 @@ export function buildTrackMesh(track: Track): Group {
   for (let from = 0; from < total; from += CHUNK) {
     const road = new RibbonBatch(roadKind.meters);
     const shoulder = new RibbonBatch(groundTexture(theme.groundKind).meters);
+    const stones = new RibbonBatch(gravel ? groundTexture('gravel').meters : 1);
+    const scatter = new RibbonBatch(gravel ? groundTexture('gravel').meters : 1);
     const wood = new RibbonBatch(groundTexture('wood').meters);
+    const hanging = new RibbonBatch(groundTexture('wood').meters);
     const rails = new RibbonBatch(groundTexture('wood').meters);
     const patches = new Map(patchKinds.map((name) => [name, new RibbonBatch(groundTexture(PATCHES[name]!.kind).meters)]));
 
@@ -173,20 +215,25 @@ export function buildTrackMesh(track: Track): Group {
         );
 
       if (s.onBridge) {
-        addPlanks(track, i, wood);
+        addPlanks(track, i, track.isSuspended(i) ? hanging : wood);
       } else {
-        road.bridge(sectionPoints(i, roadSection(i)), sectionPoints(i + 1, roadSection(i + 1)));
+        const [cover, ahead] = [gravelAt(track, i), gravelAt(track, i + 1)];
+        const solid = cover === 1 && ahead === 1;
+        if (cover > 0 || ahead > 0) (solid ? stones : scatter).bridge(sectionPoints(i, gravelSection(i, cover)), sectionPoints(i + 1, gravelSection(i + 1, ahead)));
+        if (!solid) road.bridge(sectionPoints(i, roadSection(i)), sectionPoints(i + 1, roadSection(i + 1)));
         for (const side of [-1, 1]) {
           shoulder.bridge(sectionPoints(i, shoulderSection(i, side)), sectionPoints(i + 1, shoulderSection(i + 1, side)));
         }
-        if (Math.abs(s.curvature) > 1 / CURB_RADIUS) {
+        // Jalan kerikil tidak punya garis maupun curb.
+        const painted = cover <= 0.3;
+        if (painted && Math.abs(s.curvature) > 1 / CURB_RADIUS) {
           band(road, (half) => [-half - 0.5, -half + 0.4], [0.07, 0.02], curbs[i % 2]);
           band(road, (half) => [half - 0.4, half + 0.5], [0.02, 0.07], curbs[i % 2]);
-        } else {
+        } else if (painted) {
           band(road, (half) => [-half + 0.35, -half + 0.6], [0.02, 0.02], lineColor);
           band(road, (half) => [half - 0.6, half - 0.35], [0.02, 0.02], lineColor);
         }
-        if (i % 5 < 2) band(road, () => [-0.12, 0.12], [0.02, 0.02], lineColor);
+        if (painted && i % 5 < 2) band(road, () => [-0.12, 0.12], [0.02, 0.02], lineColor);
       }
 
       for (const patch of definition.patches ?? []) {
@@ -194,6 +241,8 @@ export function buildTrackMesh(track: Track): Group {
         if (start && end) patches.get(patch.surface)!.bridge(sectionPoints(i, start), sectionPoints(i + 1, end));
       }
 
+      // Jembatan gantung punya pagar tali sendiri.
+      if (track.isSuspended(i)) continue;
       for (const side of [-1, 1]) {
         const tint = s.onBridge ? plankRail : railColors[i % 6 < 3 ? 0 : 1];
         rails.bridge(railSection(i, side, tint), railSection(i + 1, side, tint));
@@ -209,11 +258,18 @@ export function buildTrackMesh(track: Track): Group {
     };
     add(shoulder, materials.shoulder);
     add(road, materials.road);
+    if (gravel) {
+      add(stones, gravel.solid);
+      add(scatter, gravel.scatter);
+    }
     add(wood, materials.wood, true);
+    // Tidak membuat bayangan: bayangannya akan jatuh ke papannya sendiri saat bergoyang.
+    if (materials.hanging) add(hanging, materials.hanging);
     add(rails, materials.rail, true);
     for (const [name, batch] of patches) add(batch, patchMaterials.get(name)!);
   }
 
+  if (sway) for (const bridge of definition.bridges ?? []) if (bridge.suspended) group.add(buildSuspensionBridge(track, bridge, sway));
   group.add(buildPosts(track, theme), ...buildCornerSigns(track), buildStartGate(track));
   return group;
 }
@@ -281,22 +337,22 @@ function patchSection(track: Track, patch: Patch, i: number): CrossSection | nul
 
 function buildPosts(track: Track, theme: Theme): InstancedMesh {
   const every = 3;
-  const perSide = Math.ceil(track.samples.length / every);
+  const places = Array.from({ length: Math.ceil(track.samples.length / every) }, (_, i) => i * every).filter((index) => !track.isSuspended(index));
   const posts = new InstancedMesh(
     new CylinderGeometry(0.085, 0.095, 1, 10),
     theme.railKind === 'wood'
       ? new MeshStandardMaterial({ color: 0x6b5238, roughness: 0.95 })
       : new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.7 }),
-    perSide * 2,
+    places.length * 2,
   );
   const matrix = new Matrix4();
-  for (let i = 0; i < perSide; i++) {
+  places.forEach((index, i) => {
     for (const side of [0, 1]) {
-      const { barrier } = track.sample(i * every);
-      const p = edge(track, i * every, (side ? 1 : -1) * (barrier + 0.14), 0.4);
+      const { barrier } = track.sample(index);
+      const p = edge(track, index, (side ? 1 : -1) * (barrier + 0.14), 0.4);
       posts.setMatrixAt(i * 2 + side, matrix.setPosition(p));
     }
-  }
+  });
   posts.castShadow = true;
   return posts;
 }

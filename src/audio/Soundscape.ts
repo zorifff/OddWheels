@@ -230,7 +230,7 @@ export class Soundscape {
       });
       this.updateImpacts(channel, racer, racer === player, dt);
     });
-    this.updateRoad(player, dt);
+    this.updateRoad(player, race.track.isSuspended(player.at.index) ? 1 : 0, dt);
     this.updateSignals(race, player);
   }
 
@@ -258,7 +258,7 @@ export class Soundscape {
     impact.vehicle = 0;
   }
 
-  private updateRoad(player: Racer, dt: number): void {
+  private updateRoad(player: Racer, exposure: number, dt: number): void {
     this.scrape *= Math.exp(-dt * 7);
     const { state, input } = player;
     const speed = forwardSpeed(state);
@@ -270,6 +270,7 @@ export class Soundscape {
       brake: speed > 0 ? input.brake : 0,
       scrape: this.scrape,
       slipstream: player.slipstream,
+      exposure,
       tyres: this.channels[this.entrants.racers.indexOf(player)].voice.tyres,
     });
   }

@@ -36,6 +36,10 @@ There isn't a single model, texture, or sound file in this repository. The game 
 
 ## Choose your road
 
+![Racing across a wooden suspension bridge high above a forest and a river](docs/canyon.jpg)
+
+**Canyon Hills** (3.5 km) climbs 45 meters on loose gravel, with a rock wall on your left and a long drop on your right. At the top, a suspension bridge sways more with every racer on it. Then it winds back down to the valley. Rails run the whole way, so you can hit them, but you can't fall.
+
 | | |
 |:---:|:---:|
 | ![Racing between buildings at sunset](docs/city.jpg) | ![Racing along the sea past palm trees](docs/beach.jpg) |
@@ -72,7 +76,7 @@ The small map in the top right shows the whole track. You are the yellow arrow, 
 
 **To overtake, use the slipstream.** Tuck in right behind an opponent and the blue bar above your speed fills up. You can now reach about 172 km/h instead of 156. Pull out to the side before it fades, and go past.
 
-You can also change the bot difficulty, graphics quality, sound volume, and mouse sensitivity. Your best time on each map is saved in your browser.
+You can also change the bot difficulty, graphics quality, sound volume, and mouse sensitivity, or turn off the camera shake. Your best time on each map is saved in your browser.
 
 ## Under the hood
 

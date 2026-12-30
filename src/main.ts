@@ -51,6 +51,7 @@ new SettingsScreen({
   onSensitivity: (value) => game.setMouseSensitivity(value),
   onDifficulty: (value) => game.setDifficulty(value),
   onQuality: (value) => game.setQuality(value),
+  onShake: (on) => game.setCameraShake(on),
   onVolume: (value) => sound.setVolume(value),
 });
 game.setSkin(garage.selected);

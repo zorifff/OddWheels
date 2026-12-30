@@ -13,7 +13,7 @@ import {
   type Material,
 } from 'three';
 import { seededRandom, type Random } from '../../core/random';
-import { Terrain } from '../Terrain';
+import { Terrain, type Ground } from '../Terrain';
 import type { Theme } from '../themes';
 import type { Track, TrackSample } from '../Track';
 import { PlantBuilder, plantMaterial, type LeafKind } from './plants';
@@ -34,6 +34,8 @@ interface ScatterOptions {
   material?: Material;
   /** Hiasan kecil yang boleh disembunyikan pada kualitas ringan. */
   detail?: boolean;
+  /** Ukuran petaknya (meter). Untuk benda di kejauhan, petak besar berarti lebih sedikit perintah gambar. */
+  cell?: number;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -48,7 +50,7 @@ export class SceneryKit {
   readonly center = new Vector3();
   /** Jarak titik lintasan terjauh dari pusat map. */
   readonly reach: number;
-  terrain!: Terrain;
+  terrain!: Ground;
   /** Batasi tempat benda boleh diletakkan, misalnya tidak di laut. */
   allowed: (x: number, z: number) => boolean = () => true;
   /** Sampel lintasan per petak, supaya mencari jalan terdekat tidak perlu memeriksa semuanya. */
@@ -77,8 +79,14 @@ export class SceneryKit {
 
   /** Membuat tanah. Dipanggil sebelum menaruh benda, karena tinggi benda mengikutinya. */
   ground(shape?: ConstructorParameters<typeof Terrain>[4]): void {
-    this.terrain = new Terrain(this.track, this.theme, this.center, this.reach, shape);
-    this.group.add(...this.terrain.build());
+    this.place(new Terrain(this.track, this.theme, this.center, this.reach, shape));
+  }
+
+  /** Memakai tanah buatan sendiri, misalnya yang bertebing. */
+  place<T extends Ground>(ground: T): T {
+    this.terrain = ground;
+    this.group.add(...ground.build());
+    return ground;
   }
 
   /** Jarak terkecil dari sebuah titik ke tepi yang diminta, di seluruh lintasan. */
@@ -115,9 +123,14 @@ export class SceneryKit {
       const x = s.position.x + s.right.x * offset;
       const z = s.position.z + s.right.z * offset;
       if (!this.allowed(x, z) || this.clearance(x, z) < min * 0.95) continue;
-      spots.push({ position: new Vector3(x, this.terrain.height(x, z), z), scale: this.between(small, large), spin: this.random() * Math.PI * 2 });
+      spots.push(this.spot(x, z, small, large));
     }
     return spots;
+  }
+
+  /** Menaruh satu benda di atas tanah, dengan ukuran dan putaran acak. */
+  spot(x: number, z: number, small: number, large: number): Placement {
+    return { position: new Vector3(x, this.terrain.height(x, z), z), scale: this.between(small, large), spin: this.random() * Math.PI * 2 };
   }
 
   /** Untuk benda lebar di tanah miring: turunkan sampai seluruh alasnya menyentuh tanah. */
@@ -188,8 +201,9 @@ export class SceneryKit {
     const vertexColors = geometry.hasAttribute('color');
     const material = options.material ?? (options.glow ? new MeshBasicMaterial({ vertexColors }) : new MeshLambertMaterial({ vertexColors }));
     const cells = new Map<string, Placement[]>();
+    const { cell: size = CELL } = options;
     for (const spot of spots) {
-      const key = `${Math.floor(spot.position.x / CELL)},${Math.floor(spot.position.z / CELL)}`;
+      const key = `${Math.floor(spot.position.x / size)},${Math.floor(spot.position.z / size)}`;
       const cell = cells.get(key);
       if (cell) cell.push(spot);
       else cells.set(key, [spot]);

@@ -6,6 +6,7 @@ const LANGUAGE_KEY = 'gameku.language';
 const SENSITIVITY_KEY = 'gameku.sensitivity';
 const DIFFICULTY_KEY = 'gameku.difficulty';
 const QUALITY_KEY = 'gameku.quality';
+const SHAKE_KEY = 'gameku.shake';
 const VOLUME_KEY = 'gameku.volume';
 
 interface Handlers {
@@ -13,9 +14,13 @@ interface Handlers {
   onSensitivity: (value: number) => void;
   onDifficulty: (value: Difficulty) => void;
   onQuality: (value: Quality) => void;
+  /** Kamera ikut bergoyang di jembatan gantung dan bergetar di kerikil. */
+  onShake: (on: boolean) => void;
   /** 0..1 */
   onVolume: (value: number) => void;
 }
+
+const isSwitch = (value: string | null): value is 'hidup' | 'mati' => value === 'hidup' || value === 'mati';
 
 /** Halaman Setting. Nilainya langsung berlaku dan disimpan di browser. */
 export class SettingsScreen {
@@ -34,6 +39,7 @@ export class SettingsScreen {
     ];
     choice('#difficulty', DIFFICULTY_KEY, isDifficulty, DEFAULT_DIFFICULTY, handlers.onDifficulty);
     choice('#quality', QUALITY_KEY, isQuality, DEFAULT_QUALITY, handlers.onQuality);
+    choice('#shake', SHAKE_KEY, isSwitch, 'hidup', (value) => handlers.onShake(value === 'hidup'));
   }
 }
 

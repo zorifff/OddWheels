@@ -14,11 +14,20 @@ export interface Patch {
   width: number;
 }
 
-/** Ruas jembatan kayu: jalan menyempit dan pagarnya merapat. */
+/** Ruas jembatan: jalan menyempit dan pagarnya merapat. */
 export interface Bridge {
   from: number;
   to: number;
   halfWidth: number;
+  /** Jembatan gantung yang bergoyang, lihat BridgeSway. Ruasnya harus lurus. */
+  suspended?: boolean;
+}
+
+/** Ruas dengan permukaan jalan yang lain dari sisanya. */
+export interface Stretch {
+  from: number;
+  to: number;
+  surface: SurfaceName;
 }
 
 /** Data satu map. Menambah lintasan baru cukup dengan menulis objek seperti ini. */
@@ -35,6 +44,7 @@ export interface TrackDefinition {
   laps: number;
   road: SurfaceName;
   offRoad: SurfaceName;
+  stretches?: Stretch[];
   patches?: Patch[];
   bridges?: Bridge[];
 }
@@ -163,7 +173,17 @@ export class Track {
     for (const patch of definition.patches ?? []) {
       if (Math.abs(lateral - patch.lateral) < this.patchHalfWidth(patch, distance)) return SURFACES[patch.surface];
     }
-    return SURFACES[sample.onBridge ? 'wood' : definition.road];
+    if (sample.onBridge) return SURFACES.wood;
+    return SURFACES[definition.stretches?.find(({ from, to }) => distance >= from && distance < to)?.surface ?? definition.road];
+  }
+
+  /** Apakah sampel ini bagian dari jembatan gantung. */
+  isSuspended(index: number): boolean {
+    if (!this.definition.bridges?.some(({ suspended }) => suspended)) return false;
+    const n = this.samples.length;
+    const i = ((index % n) + n) % n;
+    const at = i * this.spacing;
+    return this.samples[i].onBridge && this.definition.bridges.some(({ from, to, suspended }) => suspended && at >= from && at <= to);
   }
 
   /** Mengambil sampel; indeks di luar batas berputar kembali ke awal. */

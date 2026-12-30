@@ -2,7 +2,7 @@ import { DataTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, Repe
 import { fbm, noise } from './noise';
 import { seededRandom } from './random';
 
-export type GroundKind = 'asphalt' | 'grass' | 'sand' | 'snow' | 'soil' | 'pavement' | 'wood' | 'water';
+export type GroundKind = 'asphalt' | 'grass' | 'sand' | 'snow' | 'soil' | 'pavement' | 'wood' | 'water' | 'rock' | 'gravel';
 
 export interface GroundTexture {
   /** Terang-gelap permukaan. Warnanya sendiri berasal dari tema map. */
@@ -73,6 +73,17 @@ const RECIPES: Record<GroundKind, Recipe> = {
       return [0.42 + lumps * 0.4 + pebble * 0.18 + (grain - 0.5) * 0.14, lumps + pebble * 0.5];
     },
   },
+  gravel: {
+    meters: 4,
+    relief: 2.1,
+    at: (u, v, grain) => {
+      // Batu pecah dua ukuran di atas tanah padat.
+      const large = Math.max(0, noise(u * 120, v * 120, 120) - 0.55) * 2;
+      const small = Math.max(0, noise(u * 230, v * 230, 230) - 0.4) * 1.6;
+      const bed = fbm(u * 6, v * 6, 4, 6);
+      return [0.34 + bed * 0.24 + large * 0.3 + small * 0.2 + (grain - 0.5) * 0.2, large * 0.8 + small * 0.6 + bed * 0.5];
+    },
+  },
   pavement: {
     meters: 4,
     relief: 1.6,
@@ -91,6 +102,18 @@ const RECIPES: Record<GroundKind, Recipe> = {
     at: (u, v, grain) => {
       const fibre = noise(u * 6, v * 120, 6) * 0.6 + noise(u * 14, v * 220, 14) * 0.4;
       return [0.45 + fibre * 0.4 + (grain - 0.5) * 0.08, fibre];
+    },
+  },
+  rock: {
+    meters: 13,
+    relief: 3.4,
+    at: (u, v, grain) => {
+      // Lapisan mendatar yang bergelombang, dipotong retakan tegak.
+      const warp = fbm(u * 4, v * 4, 4, 4);
+      const layers = noise(u * 3, v * 26 + warp * 5, 26) * 0.6 + noise(u * 7, v * 60 + warp * 9, 60) * 0.4;
+      const crack = Math.max(0, 1 - Math.abs(fbm(u * 6 + 3, v * 2, 4, 6) - 0.5) * 34);
+      const lumps = fbm(u * 10, v * 10, 4, 10);
+      return [0.34 + layers * 0.28 + lumps * 0.3 + (grain - 0.5) * 0.1 - crack * 0.24, layers * 0.9 + lumps * 1.1 - crack * 0.9];
     },
   },
   water: {

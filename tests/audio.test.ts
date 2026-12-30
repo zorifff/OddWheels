@@ -112,7 +112,7 @@ describe('langkah kaki', () => {
 });
 
 describe('decit ban', () => {
-  const contact: Contact = { surface: 'asphalt', speed: 35, slide: 0, brake: 0, scrape: 0, slipstream: 0, tyres: 1 };
+  const contact: Contact = { surface: 'asphalt', speed: 35, slide: 0, brake: 0, scrape: 0, slipstream: 0, exposure: 0, tyres: 1 };
 
   it('hanya saat mengerem atau tergelincir di permukaan keras', () => {
     expect(squealLevel(contact)).toBe(0);

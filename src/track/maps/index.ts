@@ -8,11 +8,11 @@ import { mountainTrack } from './mountain';
 import { practiceTrack } from './practice';
 import { swampTrack } from './swamp';
 
-/** Map yang ikut diundi. Bukit Jurang baru ikut setelah semua tahapnya selesai. */
-export const RACE_MAPS: TrackDefinition[] = [cityTrack, beachTrack, swampTrack, desertTrack, mountainTrack];
+/** Map yang ikut diundi. */
+export const RACE_MAPS: TrackDefinition[] = [cityTrack, beachTrack, swampTrack, desertTrack, mountainTrack, cliffTrack];
 
 /** Semua map yang bisa dipilih sendiri dari menu. */
-export const ALL_MAPS: TrackDefinition[] = [...RACE_MAPS, cliffTrack, practiceTrack];
+export const ALL_MAPS: TrackDefinition[] = [...RACE_MAPS, practiceTrack];
 
 export const RANDOM_MAP = 'acak';
 

@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import { breathe } from '../core/breathe';
 import { buildRacingLine, type RacingLine } from '../race/racingLine';
+import { createSway, type BridgeSway } from './BridgeSway';
 import { buildScenery } from './buildScenery';
 import { buildTrackMesh } from './buildTrackMesh';
 import type { Track, TrackDefinition } from './Track';
@@ -12,6 +13,8 @@ export interface BuiltMap {
   line: RacingLine;
   /** Jalan dan pemandangannya. */
   scenery: Group;
+  /** Hanya ada di map dengan jembatan gantung. */
+  sway?: BridgeSway;
 }
 
 const built = new Map<TrackDefinition, BuiltMap>();
@@ -26,9 +29,10 @@ export async function buildMap(definition: TrackDefinition): Promise<BuiltMap> {
   const track = trackOf(definition);
   const line = buildRacingLine(track);
   await breathe();
-  const road = buildTrackMesh(track);
+  const sway = createSway(track);
+  const road = buildTrackMesh(track, sway);
   await breathe();
-  const map = { track, line, scenery: new Group().add(road, buildScenery(track)) };
+  const map = { track, line, sway, scenery: new Group().add(road, buildScenery(track)) };
   built.set(definition, map);
   await breathe();
   return map;

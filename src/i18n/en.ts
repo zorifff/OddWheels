@@ -25,6 +25,9 @@ export const en: Text = {
     auto: 'Auto',
     low: 'Low',
     high: 'High',
+    shake: 'Camera shake',
+    on: 'On',
+    off: 'Off',
   },
   controls: {
     title: 'Controls',
@@ -70,6 +73,7 @@ export const en: Text = {
     asphalt: 'Asphalt',
     wood: 'Wood',
     dirt: 'Dirt',
+    gravel: 'Gravel',
     grass: 'Grass',
     sidewalk: 'Sidewalk',
     sand: 'Sand',
