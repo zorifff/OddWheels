@@ -139,6 +139,52 @@ const eskrim = (rack: Rack): Voice => {
   };
 };
 
+const jip = (rack: Rack): Voice =>
+  motorized(rack, {
+    name: 'jip', sample: 'engineJip', gain: 0.8, tone: [620, 2400], pops: 0,
+    spec: { idle: 640, redline: 2900, gears: [0.2, 0.36, 0.55, 0.79, 1.07] },
+  });
+
+const bajaj = (rack: Rack): Voice => {
+  const engine = motorized(rack, {
+    name: 'bajaj', sample: 'engineBajaj', gain: 0.74, tone: [1100, 3600], pops: 2,
+    spec: { idle: 330, redline: 1650, gears: [0.3, 0.6, 1.08] },
+  });
+  // Klaksonnya cempreng, dan selalu dibunyikan setelah menyenggol, bukan sebelumnya.
+  return { ...engine, tyres: 0.6, bumped: () => rack.shot('horn', { gain: 0.3, rate: 1.7, delay: 0.12 }) };
+};
+
+const bakmandi = (rack: Rack): Voice => {
+  const engine = motorized(rack, {
+    name: 'bakmandi', sample: 'engineBakmandi', gain: 0.42, tone: [500, 2100], pops: 0,
+    spec: { idle: 1000, redline: 5400, gears: [0.32, 0.64, 1.08] },
+  });
+  let lastSpeed = 0;
+  let calm = 0;
+  return {
+    tyres: 0.55,
+    update(input) {
+      engine.update(input);
+      const { speed, steer, doppler, dt } = input;
+      if (chance(2.2 + pace(speed) * 5, dt)) rack.shot('bubble', { gain: 0.1 + Math.random() * 0.12, rate: (0.8 + Math.random() * 1.1) * doppler });
+      // Airnya tumpah sedikit saat direm atau dibelokkan mendadak.
+      const jolt = Math.abs(speed - lastSpeed) / dt / 30 + Math.abs(steer) * pace(speed) * 0.6;
+      lastSpeed = speed;
+      calm -= dt;
+      if (jolt < 0.45 || calm > 0) return;
+      calm = 0.7 + Math.random() * 0.6;
+      rack.shot('splash', { gain: Math.min(0.3, jolt * 0.3), rate: vary(0.2) * 0.9 });
+    },
+    bumped: () => rack.shot('squeak', { gain: 0.42, rate: vary(0.1) }),
+  };
+};
+
+const monster = (rack: Rack): Voice =>
+  motorized(rack, {
+    name: 'monster', sample: 'engineMonster', gain: 0.92, tone: [520, 3000], pops: 4,
+    spec: { idle: 560, redline: 4400, gears: [0.34, 0.65, 1.08] },
+  });
+
 // Kendaraan tanpa mesin
 
 const kayu = (rack: Rack): Voice => {
@@ -186,6 +232,37 @@ const kuda = (rack: Rack): Voice => {
       rack.shot('snort', { gain: 0.3, rate: vary(0.12) });
     },
     bumped: () => rack.shot('snort', { gain: 0.5, rate: 1.25 }),
+  };
+};
+
+/** Ketukan penjual bakso: "ting ting ... ting-ting-ting". Angkanya jeda sebelum ketukan berikutnya (detik). */
+const TAPS = [0.19, 1.15, 0.19, 0.19, 1.7];
+
+const bakso = (rack: Rack): Voice => {
+  const wheel = rack.loop('brown', { filter: { type: 'bandpass', frequency: 240, q: 0.9 } });
+  const rattle = rack.loop('knocks', { filter: { type: 'highpass', frequency: 900 } });
+  const ting = (gain: number, rate: number, delay = 0) => rack.shot('bowl', { gain, rate, delay });
+  let tap = 0;
+  let wait = 0.3;
+  return {
+    tyres: 0.25,
+    update(input) {
+      step(rack, 'shoe', input, 0.6);
+      const { speed, doppler, dt } = input;
+      const p = pace(speed);
+      wheel.gain.set(p ** 0.7 * 0.7);
+      wheel.tone.set(180 + p * 220);
+      rattle.gain.set(Math.min(1, speed / 8) * (0.2 + p * 0.3));
+      rattle.rate.set((0.6 + p * 1.5) * doppler);
+      wait -= dt;
+      while (wait <= 0) {
+        ting(0.2, (tap % 2 ? 1.06 : 1) * doppler, Math.max(0, wait + dt));
+        wait += TAPS[tap];
+        tap = (tap + 1) % TAPS.length;
+      }
+    },
+    // Tumpukan mangkuknya beradu.
+    bumped: () => [1.2, 0.9, 1.35, 1.05].forEach((rate, i) => ting(0.24, rate * vary(0.04), i * 0.055)),
   };
 };
 
@@ -246,4 +323,4 @@ const skateboard = (rack: Rack): Voice => {
 };
 
 /** Suara setiap kendaraan, sesuai id di skins.ts. */
-export const VOICES: Record<string, (rack: Rack) => Voice> = { burger, kayu, klasik, sport, eskrim, kuda, sepeda, motor, skateboard, pelari };
+export const VOICES: Record<string, (rack: Rack) => Voice> = { burger, kayu, klasik, sport, eskrim, jip, bajaj, bakmandi, bakso, monster, kuda, sepeda, motor, skateboard, pelari };

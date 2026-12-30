@@ -88,6 +88,14 @@ export class Shell {
     return middle + (top - middle) * rise + this.bulge(x, z) * rise ** 0.5;
   }
 
+  /** Setengah lebar kulit di ketinggian mana pun, untuk menempelkan gambar di sisinya. */
+  widthAt(y: number, z: number): number {
+    const { bottom, squareness } = this.options;
+    const middle = (this.between(z, 1) + bottom) / 2;
+    const up = Math.min(1, Math.abs(y - middle) / (this.between(z, 1) - middle));
+    return this.between(z, 2) * (1 - up ** squareness) ** (1 / squareness);
+  }
+
   body(): BufferGeometry {
     const [from, to] = this.ends;
     const zs = Array.from({ length: 49 }, (_, i) => from + ((to - from) * i) / 48);

@@ -62,7 +62,7 @@ export function bakeParts(source: Object3D, withFinish = false): BufferGeometry 
       for (let i = 0; i < count; i++) colors.set([color.r, color.g, color.b], i * 3);
       geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
     }
-    if (withFinish) {
+    if (withFinish && !geometry.hasAttribute('finish')) {
       const finish = new Float32Array(count * 2);
       for (let i = 0; i < count; i++) finish.set([roughness, metalness], i * 2);
       geometry.setAttribute('finish', new Float32BufferAttribute(finish, 2));

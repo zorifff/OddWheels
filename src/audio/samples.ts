@@ -122,6 +122,8 @@ interface EngineShape {
   /** Nada ruang bakar dan knalpot: [frekuensi, lama padam, keras]. */
   body: Partial[];
   noise: number;
+  /** Keras setiap ledakan, urut seperti `firing`. Tanpa ini semuanya sama. */
+  accents?: number[];
   /** Ketidakteraturan antar ledakan. Mesin tua lebih besar. */
   rough: number;
 }
@@ -134,21 +136,29 @@ export const ENGINES = {
   eskrim: { rpm: 2300, firing: [0, 0.333, 0.667], body: [[104, 0.013, 1], [222, 0.009, 0.65], [540, 0.004, 0.4]], noise: 0.16, rough: 0.16 },
   // V8 berporos datar: ledakannya rapat dan rata, jadi terdengar melengking, bukan menggeram.
   sport: { rpm: 5200, firing: [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], body: [[118, 0.0075, 1], [265, 0.005, 0.85], [610, 0.003, 0.6], [1380, 0.0016, 0.35]], noise: 0.18, rough: 0.09 },
+  // Diesel: berat, dengan ketukan keras di setiap ledakan.
+  jip: { rpm: 1500, firing: [0, 0.25, 0.5, 0.75], body: [[58, 0.024, 1], [121, 0.016, 0.8], [265, 0.008, 0.5], [1480, 0.0028, 0.3], [2350, 0.0016, 0.18]], noise: 0.42, rough: 0.26 },
+  // Satu silinder kecil di dalam kotak kaleng. Ledakan pertamanya paling keras: TROK-tok-tok.
+  bajaj: { rpm: 800, firing: [0, 0.36, 0.64], accents: [1.6, 0.8, 0.9], body: [[172, 0.013, 1], [365, 0.009, 0.9], [790, 0.005, 0.55], [1650, 0.0022, 0.25]], noise: 0.3, rough: 0.24 },
+  // Mesin pompa air yang mungil.
+  bakmandi: { rpm: 3000, firing: [0, 0.5], body: [[150, 0.009, 1], [335, 0.006, 0.7], [760, 0.003, 0.35]], noise: 0.14, rough: 0.12 },
+  // V8 besar dengan jarak ledakan tak rata: menggeram, bukan melengking.
+  monster: { rpm: 1900, firing: [0, 0.1, 0.25, 0.39, 0.5, 0.6, 0.75, 0.89], accents: [1.4, 0.9, 1, 0.8, 1.3, 0.85, 1, 0.8], body: [[44, 0.026, 1], [93, 0.017, 0.85], [205, 0.009, 0.6], [620, 0.0035, 0.35]], noise: 0.34, rough: 0.2 },
 } satisfies Record<string, EngineShape>;
 
 export type EngineName = keyof typeof ENGINES;
 
 /** Dua belas siklus mesin. Setiap ledakan sedikit berbeda, supaya tidak terdengar seperti nada komputer. */
-function engine({ rpm, firing, body, noise, rough }: EngineShape): Float32Array {
+function engine({ rpm, firing, accents, body, noise, rough }: EngineShape): Float32Array {
   const random = seededRandom(rpm);
   const cycles = 12;
   const cycle = 120 / rpm;
   const length = seconds(cycles * cycle);
   const sound = new Float32Array(length);
   for (let c = 0; c < cycles; c++) {
-    for (const offset of firing) {
+    for (const [k, offset] of firing.entries()) {
       const start = Math.round((c + offset + (random() - 0.5) * rough * 0.03) * cycle * RATE);
-      const strength = 1 + (random() - 0.5) * rough * 2;
+      const strength = (1 + (random() - 0.5) * rough * 2) * (accents?.[k] ?? 1);
       const long = seconds(cycle * 0.9);
       for (let i = 0; i < long; i++) {
         const t = i / RATE;
@@ -324,6 +334,10 @@ export const SAMPLES = {
   engineMotor: () => engine(ENGINES.motor),
   engineSport: () => engine(ENGINES.sport),
   engineEskrim: () => engine(ENGINES.eskrim),
+  engineJip: () => engine(ENGINES.jip),
+  engineBajaj: () => engine(ENGINES.bajaj),
+  engineBakmandi: () => engine(ENGINES.bakmandi),
+  engineMonster: () => engine(ENGINES.monster),
 
   // Langkah
   hoofHard: () => {
@@ -386,6 +400,10 @@ export const SAMPLES = {
   },
   /** Satu gigi kotak musik, nada C6. Nada lain didapat dengan mengubah kecepatan putarnya. */
   chime: () => once(1.1, (t) => struck(t, [[1046.5, 0.3, 1], [2093, 0.16, 0.28], [2884, 0.09, 0.3], [5651, 0.03, 0.16]])),
+  /** Sendok yang diketukkan ke mangkuk porselen. */
+  bowl: () => once(0.7, (t) => struck(t, [[2380, 0.17, 1], [3910, 0.1, 0.55], [6240, 0.05, 0.4], [8900, 0.02, 0.25]])),
+  /** Bebek karet yang terpencet lalu mengembang lagi. */
+  squeak: () => call([{ at: 0, length: 0.11, from: 980, to: 1720, overtones: 0.6 }, { at: 0.15, length: 0.14, from: 1500, to: 860, overtones: 0.5 }], 0.12, 39),
   snort: () => {
     const [noise, nose] = [noisy(37), resonator(620, 500)];
     return once(0.55, (t) => nose(noise()) * (0.45 + 0.55 * Math.sin(TAU * 24 * t)) * Math.sin(Math.PI * (t / 0.55) ** 0.6));

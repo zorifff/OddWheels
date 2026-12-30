@@ -7,7 +7,7 @@ export interface PersonStyle {
   shirt: number;
   pants: number;
   shoes: number;
-  headwear: 'hair' | 'helmet' | 'topHat' | 'cap' | 'cowboy' | 'headband';
+  headwear: 'hair' | 'helmet' | 'topHat' | 'cap' | 'cowboy' | 'headband' | 'showerCap';
   accent: number;
 }
 
@@ -70,6 +70,10 @@ function headShape({ skin, headwear, accent }: PersonStyle) {
       break;
     case 'cowboy':
       head.add(part(tube(0.32, 0.32, 0.03), accent, 0, 0.32), part(tube(0.13, 0.17, 0.18), accent, 0, 0.42));
+      break;
+    case 'showerCap':
+      head.add(dome(0.225, 0.26, accent), part(ring(0.19, 0.035).rotateX(Math.PI / 2 - 0.12), accent, 0, 0.27, -0.01));
+      for (let i = 0; i < 9; i++) head.add(part(ball(0.03), 0xffffff, Math.sin(i * 2.4) * 0.17, 0.35 + (i % 3) * 0.04, Math.cos(i * 2.4) * 0.17 - 0.01));
       break;
     case 'headband':
       head.add(dome(0.185, 0.27, 0x2b211c), part(ring(0.168, 0.026).rotateX(Math.PI / 2), accent, 0, 0.28));

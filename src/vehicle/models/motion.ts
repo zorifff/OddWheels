@@ -91,3 +91,26 @@ export class Wheels {
     }
   }
 }
+
+/** Badan di atas pegas yang panjang: naik turun mengikuti jalan, makin kencang makin ramai. */
+export class Bounce {
+  private time = 0;
+
+  constructor(
+    private body: Object3D,
+    /** Pantulan tertinggi dari letak diamnya (meter). */
+    private height: number,
+    private rest = body.position.y,
+  ) {}
+
+  /** Seberapa jauh badannya sedang terangkat (meter). */
+  get offset(): number {
+    return this.body.position.y - this.rest;
+  }
+
+  update({ speed }: VehicleMotion, dt: number): void {
+    this.time += dt;
+    const lively = Math.min(1, Math.abs(speed) / 22);
+    this.body.position.y = this.rest + (Math.sin(this.time * 10.5) * 0.6 + Math.sin(this.time * 6.1 + 1) * 0.4) * this.height * lively;
+  }
+}

@@ -5,13 +5,14 @@ import { echo, SAMPLES } from '../src/audio/samples';
 import { dopplerAt, loudnessAt } from '../src/audio/Soundscape';
 import { landingsBetween } from '../src/audio/steps';
 import { squealLevel, SURFACE_SOUNDS, type Contact } from '../src/audio/surfaces';
-import { VOICES } from '../src/audio/voices';
+import { VOICES, type VoiceInput } from '../src/audio/voices';
+import type { Rack } from '../src/audio/Mixer';
 import { THEMES } from '../src/track/themes';
 import { SURFACES, VEHICLE } from '../src/vehicle/config';
 import { SKINS } from '../src/vehicle/skins';
 
 const DT = 1 / 60;
-const LOOPS = ['pink', 'brown', 'gravel', 'sizzle', 'swish', 'squelch', 'squeal', 'crickets', 'planks', 'cracks', 'freewheel', 'knocks', 'engineBurger', 'engineKlasik', 'engineMotor', 'engineSport', 'engineEskrim'];
+const LOOPS = ['pink', 'brown', 'gravel', 'sizzle', 'swish', 'squelch', 'squeal', 'crickets', 'planks', 'cracks', 'freewheel', 'knocks', 'engineBurger', 'engineKlasik', 'engineMotor', 'engineSport', 'engineEskrim', 'engineJip', 'engineBajaj', 'engineBakmandi', 'engineMonster'];
 
 describe('bahan suara', () => {
   for (const [name, make] of Object.entries(SAMPLES)) {
@@ -49,6 +50,45 @@ describe('kelengkapan', () => {
     for (const { id } of SKINS) expect(VOICES[id], id).toBeTypeOf('function');
     expect(Object.keys(SURFACE_SOUNDS).sort()).toEqual(Object.keys(SURFACES).sort());
     expect(Object.keys(AMBIENCES).sort()).toEqual(Object.keys(THEMES).sort());
+  });
+});
+
+describe.each(SKINS)('suara $id', ({ id }) => {
+  it('wajar dari diam sampai ngebut, dan bereaksi saat bersenggolan', () => {
+    const shots: string[] = [];
+    let loudest = 0;
+    const check = (value: number) => expect(Number.isFinite(value)).toBe(true);
+    const gain = (value: number) => {
+      check(value);
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(1.2);
+      loudest = Math.max(loudest, value);
+    };
+    const rate = (value: number) => {
+      check(value);
+      // Batas aman supaya tidak terdengar seperti nyamuk.
+      expect(value).toBeGreaterThanOrEqual(0);
+      expect(value).toBeLessThan(5);
+    };
+    const rack = {
+      loop: () => ({ gain: { set: gain }, rate: { set: rate }, tone: { set: check } }),
+      shot: (name: string, shot: { gain?: number; rate?: number; delay?: number } = {}) => {
+        shots.push(name);
+        gain(shot.gain ?? 1);
+        rate(shot.rate ?? 1);
+        expect(shot.delay ?? 0).toBeGreaterThanOrEqual(0);
+      },
+    } as unknown as Rack;
+    const voice = VOICES[id](rack);
+    for (let t = 0; t < 12; t += DT) {
+      const speed = t < 1 ? 0 : Math.min(VEHICLE.maxSpeed, (t - 1) * 6);
+      const input: VoiceInput = { speed, throttle: t % 4 < 3 ? 1 : 0, steer: Math.sin(t), surface: 'asphalt', parked: t < 1, doppler: 1, landings: Math.round(t / DT) % 12 ? [] : [0.5], dt: DT };
+      voice.update(input);
+    }
+    expect(loudest).toBeGreaterThan(0.1);
+    const before = shots.length;
+    voice.bumped?.();
+    if (voice.bumped) expect(shots.length).toBeGreaterThan(before);
   });
 });
 

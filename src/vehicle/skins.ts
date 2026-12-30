@@ -1,11 +1,16 @@
 import type { Random } from '../core/random';
 import type { SkinId } from '../i18n';
+import { createBajaj } from './models/bajaj';
+import { createBathtub } from './models/bathtub';
 import { createBicycle } from './models/bicycle';
 import { createBurgerCar } from './models/burgerCar';
 import { createClassicCar } from './models/classicCar';
 import { createHorse } from './models/horse';
 import { createIceCreamTruck } from './models/iceCreamTruck';
+import { createMeatballCart } from './models/meatballCart';
+import { createMonsterTruck } from './models/monsterTruck';
 import { createMotorcycle } from './models/motorcycle';
+import { createOffRoader } from './models/offRoader';
 import { createRunner } from './models/runner';
 import { createSkateboard } from './models/skateboard';
 import { createSportsCar } from './models/sportsCar';
@@ -53,6 +58,36 @@ export const SKINS: Skin[] = [
     color: '#ffa3c4',
     stance: 0.95,
     create: createIceCreamTruck,
+  },
+  {
+    id: 'jip',
+    color: '#7f8f2a',
+    stance: 1,
+    create: createOffRoader,
+  },
+  {
+    id: 'bajaj',
+    color: '#8fd0ff',
+    stance: 0.8,
+    create: createBajaj,
+  },
+  {
+    id: 'bakmandi',
+    color: '#a9f5cf',
+    stance: 1,
+    create: createBathtub,
+  },
+  {
+    id: 'bakso',
+    color: '#8e8a86',
+    stance: 0.9,
+    create: createMeatballCart,
+  },
+  {
+    id: 'monster',
+    color: '#e23bd6',
+    stance: 1.15,
+    create: createMonsterTruck,
   },
   {
     id: 'kuda',

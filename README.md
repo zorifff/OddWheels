@@ -19,7 +19,7 @@ There isn't a single model, texture, or sound file in this repository. The game 
 
 ## Pick your ride
 
-![The garage screen with ten vehicles to choose from](docs/garage.jpg)
+![The garage screen with fifteen vehicles to choose from, showing a bathtub on wheels](docs/garage.jpg)
 
 | | Vehicle | What you should know |
 |---|---|---|
@@ -28,6 +28,11 @@ There isn't a single model, texture, or sound file in this repository. The game 
 | 🎩 | **1900 Classic Car** | Brass lamps, a cloth roof, and a driver in a top hat |
 | 🏎️ | **Sports Car** | Low, shiny, and very loud. Still no faster than the horse |
 | 🍦 | **Ice Cream Truck** | A giant cone on the roof and a sweet tune all the way |
+| 🚙 | **Off-Roader** | Ready for the jungle, even if today is only a race |
+| 🛺 | **Bajaj** | Three wheels, and only the driver knows when it will turn |
+| 🛁 | **Bathtub** | The water is still warm, so try not to brake hard |
+| 🍲 | **Meatball Cart** | The soup is hot. The legs are hotter |
+| 🛻 | **Monster Truck** | Wheels taller than a runner. Still the same speed |
 | 🐴 | **Horse** | One horsepower, literally |
 | 🚲 | **Bicycle** | Pedaled at full force, basket included |
 | 🏍️ | **Motorbike** | Leans into corners, tucks in on the straights |
@@ -97,7 +102,7 @@ src/
 ├── race/      Race rules, bots, and the racing line
 ├── track/     Maps, roads, terrain, and scenery
 ├── ui/        Menus, race display, and records
-└── vehicle/   Physics and the ten vehicle models
+└── vehicle/   Physics and the fifteen vehicle models
 tests/         Automated tests
 ```
 
