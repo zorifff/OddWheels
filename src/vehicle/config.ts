@@ -8,6 +8,10 @@ export const VEHICLE = {
   maxSpeed: 156 / 3.6,
   maxReverseSpeed: 8,
   acceleration: 18,
+  /** Tambahan kecepatan maksimal di belakang lawan saat tarikan angin penuh, sekitar 172 km/jam. Lihat race/slipstream.ts. */
+  slipstreamBoost: 0.1,
+  /** Tambahan tenaga (m/s²) dari tarikan angin, supaya dorongannya langsung terasa. */
+  slipstreamPull: 3,
   brakePower: 38,
   /** Perlambatan saat gas dilepas. */
   coastDrag: 4,

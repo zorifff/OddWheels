@@ -269,6 +269,7 @@ export class Soundscape {
       // Tombol rem saat mundur berarti gas mundur, bukan mengerem.
       brake: speed > 0 ? input.brake : 0,
       scrape: this.scrape,
+      slipstream: player.slipstream,
       tyres: this.channels[this.entrants.racers.indexOf(player)].voice.tyres,
     });
   }

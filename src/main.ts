@@ -2,10 +2,13 @@ import './style.css';
 import { Soundscape, type SoundMode } from './audio/Soundscape';
 import { Game } from './core/Game';
 import { setLanguage, text } from './i18n';
-import { nextMap, RANDOM_MAP } from './track/maps';
+import { ALL_MAPS, nextMap } from './track/maps';
+import type { TrackDefinition } from './track/Track';
+import { trackOf } from './track/trackOf';
 import { formatDistance, formatTime } from './ui/format';
 import { GarageScreen } from './ui/GarageScreen';
 import { Hud } from './ui/Hud';
+import { LoadingScreen } from './ui/LoadingScreen';
 import { MapPicker } from './ui/MapPicker';
 import { recordFor, submitRecord } from './ui/records';
 import { Results } from './ui/Results';
@@ -23,7 +26,8 @@ const canvas = $<HTMLCanvasElement>('#game');
 
 const sound = new Soundscape();
 sound.listen();
-const game = new Game(canvas, nextMap(RANDOM_MAP), new Hud(), sound);
+const game = new Game(canvas, new Hud(), sound);
+const loading = new LoadingScreen();
 const screens = new Screens();
 const results = new Results();
 const garage = new GarageScreen((skin) => {
@@ -31,7 +35,7 @@ const garage = new GarageScreen((skin) => {
   sound.playPreview();
 });
 const maps = new MapPicker(() => {
-  game.loadMap(nextMap(maps.value, game.track.definition));
+  loadNextMap();
   describeHome();
 });
 
@@ -57,7 +61,7 @@ let previousRecord: number | null = null;
 let settingsOpenedFrom: Screen = 'home';
 
 /** Setting tidak ada di sini: suaranya mengikuti layar asalnya. */
-const SOUND_MODES: Partial<Record<Screen, SoundMode>> = { home: 'menu', garage: 'menu', playing: 'race', paused: 'paused', results: 'finish' };
+const SOUND_MODES: Partial<Record<Screen, SoundMode>> = { home: 'menu', garage: 'menu', playing: 'race', paused: 'paused', results: 'finish', loading: 'paused' };
 
 function show(next: Screen): void {
   if (screens.current === 'results') results.hide();
@@ -93,6 +97,28 @@ async function lockPointer(attempts = 6): Promise<void> {
 
 // Alur balapan
 
+/** Selesai saat map yang terakhir diminta siap dipakai. */
+let mapReady = Promise.resolve(false);
+
+async function load(definition: TrackDefinition): Promise<boolean> {
+  const loaded = game.loadMap(definition);
+  if (game.loading) loading.show(definition);
+  const latest = await loaded;
+  if (latest) loading.hide();
+  return latest;
+}
+
+/** Memuat map pilihan pemain, atau hasil undian. */
+function loadNextMap(): void {
+  mapReady = load(nextMap(maps.value, game.track?.definition));
+}
+
+/** Mulai balapan begitu map siap. Kalau belum, layar memuat tampil penuh. */
+async function start(): Promise<void> {
+  if (game.loading) show('loading');
+  if (await mapReady) play();
+}
+
 function play(): void {
   show('playing');
   void lockPointer();
@@ -115,7 +141,7 @@ function pause(): void {
 
 function backToHome(): void {
   window.clearTimeout(resultsTimer);
-  game.loadMap(nextMap(maps.value, game.track.definition));
+  loadNextMap();
   show('home');
 }
 
@@ -136,10 +162,10 @@ function openSettings(): void {
   show('settings');
 }
 
-onClick('#play', play);
+onClick('#play', () => void start());
 onClick('#open-garage', () => show('garage'));
 onClick('#open-settings', openSettings);
-onClick('#garage-play', play);
+onClick('#garage-play', () => void start());
 onClick('#garage-back', () => show('home'));
 onClick('#settings-back', () => show(settingsOpenedFrom));
 onClick('#resume', play);
@@ -147,21 +173,21 @@ onClick('#restart', restart);
 onClick('#pause-settings', openSettings);
 onClick('#pause-home', backToHome);
 onClick('#again', () => {
-  game.loadMap(nextMap(maps.value, game.track.definition));
-  play();
+  loadNextMap();
+  void start();
 });
 onClick('#same-map', restart);
 onClick('#results-home', backToHome);
 
 function describeHome(): void {
   $('#home-skin').textContent = text.skins[garage.selected.id].name;
-  const random = maps.value === RANDOM_MAP;
-  const record = recordFor(game.track.definition.id);
-  $('#map-info').textContent = random
+  const chosen = ALL_MAPS.find(({ id }) => id === maps.value);
+  const record = chosen ? recordFor(chosen.id) : null;
+  $('#map-info').textContent = !chosen
     ? text.home.randomInfo
-    : `${formatDistance(game.race.distance)}, ${record === null ? text.home.noRecord : text.home.record(formatTime(record))}`;
+    : `${formatDistance(trackOf(chosen).length * chosen.laps)}, ${record === null ? text.home.noRecord : text.home.record(formatTime(record))}`;
   // Dengan map acak, "Balapan lagi" selalu pindah map. Tombol ini untuk yang ingin mengejar rekor.
-  $('#same-map').hidden = !random;
+  $('#same-map').hidden = chosen !== undefined;
 }
 
 // Menyeret area kosong di layar awal dan garasi memutar kendaraan.
@@ -196,6 +222,7 @@ window.addEventListener('keydown', (event) => {
 });
 window.addEventListener('blur', pause);
 
+loadNextMap();
 show('home');
 
 // Hanya ada saat pengembangan: ketik __game di konsol browser untuk melihat isinya.

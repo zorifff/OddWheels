@@ -18,6 +18,8 @@ export class Racer {
   /** Jarak tempuh dari garis start (meter). Mundur atau berbalik arah menguranginya. */
   progress = 0;
   finishTime: number | null = null;
+  /** Tarikan angin yang terkumpul, 0..1. Lihat slipstream.ts. */
+  slipstream = 0;
   /** Perintah terakhir dari pengemudinya. */
   input: DriveInput = { throttle: 0, brake: 0, steer: 0 };
   /** Benturan terkeras (m/s) sejak terakhir dibaca. Hanya untuk suara; pembacanya yang mengosongkan. */
@@ -37,6 +39,7 @@ export class Racer {
     const z = position.z + right.z * lateral;
     this.state = createVehicleState(x, position.y, z, Math.atan2(tangent.x, tangent.z));
     this.previous = { ...this.state };
+    this.slipstream = 0;
     this.at = track.project(x, z);
   }
 }

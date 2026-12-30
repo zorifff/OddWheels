@@ -20,6 +20,7 @@
     </div>
     <svg id="minimap" class="hud" aria-hidden="true"></svg>
     <div id="speed-info" class="hud">
+      <div id="slipstream"><span data-text="hud.slipstream"></span><i></i></div>
       <div id="speed">0</div>
       <div class="unit" data-text="hud.unit"></div>
       <div id="surface"></div>
@@ -29,6 +30,17 @@
       <div id="title"></div>
     </div>
     <div id="warning" class="hud" hidden data-text="hud.wrongWay"></div>
+
+    <div id="loading" class="on" role="status">
+      <div>
+        <svg viewBox="0 0 64 44" aria-hidden="true"><path class="edge" /><path /></svg>
+        <p data-text="loading.title"></p>
+        <h2 id="loading-map"></h2>
+        <p id="loading-distance"></p>
+        <div class="bar"><i></i></div>
+        <p class="tip" data-text="controls.tip"></p>
+      </div>
+    </div>
 
     <section id="home" class="overlay side stage" data-for="home">
       <div class="panel">
@@ -99,6 +111,7 @@
           <dt>R</dt><dd data-text="controls.reset"></dd>
           <dt>Esc</dt><dd data-text="controls.pause"></dd>
         </dl>
+        <p class="note" data-text="controls.tip"></p>
         <button id="settings-back" data-focus data-text="common.back"></button>
       </div>
     </section>

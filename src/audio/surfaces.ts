@@ -41,6 +41,8 @@ export interface Contact {
   brake: number;
   /** Menggesek pagar, 0..1. */
   scrape: number;
+  /** Tarikan angin di belakang lawan, 0..1. */
+  slipstream: number;
   /** Seberapa beroda kendaraannya: ban karet 1, tapal kuda 0. */
   tyres: number;
 }
@@ -82,7 +84,7 @@ export class SurfaceVoice {
   }
 
   update(contact: Contact): void {
-    const { surface, speed, slide, brake, scrape, tyres } = contact;
+    const { surface, speed, slide, brake, scrape, slipstream, tyres } = contact;
     const { mix, enter } = SURFACE_SOUNDS[surface];
     const pace = clamp(speed / VEHICLE.maxSpeed);
     // Kaki tidak menggelinding, jadi suara jalannya datang dari langkah.
@@ -95,8 +97,9 @@ export class SurfaceVoice {
     this.layers.swish.rate.set(0.7 + pace * 0.8);
     this.layers.planks.rate.set(0.15 + speed / 9);
 
-    this.wind.gain.set(pace ** 2.2 * 0.5, 0.15);
-    this.wind.tone.set(300 + pace * 500, 0.15);
+    // Di belakang lawan angin menderu lebih keras dan lebih tinggi, jadi tarikannya juga terdengar.
+    this.wind.gain.set(pace ** 2.2 * (0.5 + slipstream * 0.55), 0.15);
+    this.wind.tone.set(300 + pace * 500 + slipstream * 450, 0.15);
     const squeal = squealLevel(contact);
     this.squeal.gain.set(squeal * 0.4, squeal > 0 ? 0.03 : 0.07);
     this.squeal.rate.set(0.84 + pace * 0.2 + slide * 0.08);

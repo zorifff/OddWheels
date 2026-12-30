@@ -1,12 +1,11 @@
 import { text, type MapId } from '../i18n';
 import { ALL_MAPS, RANDOM_MAP } from '../track/maps';
 import { THEMES } from '../track/themes';
-import { Track } from '../track/Track';
-import { formatDistance, formatTime } from './format';
+import { trackOf } from '../track/trackOf';
+import { css, formatDistance, formatTime } from './format';
 import { recordFor } from './records';
 import { routeShape, SHUFFLE_PATH } from './routeShape';
 
-const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 const nameOf = (id: string) => (id === RANDOM_MAP ? text.home.random : text.maps[id as MapId]);
 
 interface MapOption {
@@ -58,7 +57,7 @@ export class MapPicker {
     this.options = [
       this.createOption(RANDOM_MAP, SHUFFLE_PATH, ['#d8423a', '#7d2436']),
       ...ALL_MAPS.map((map) => {
-        const track = new Track(map);
+        const track = trackOf(map);
         const { zenith, sky, ground } = THEMES[map.theme];
         const option = this.createOption(map.id, routeShape(track.samples.map(({ position }) => position)), [css(zenith), css(sky), css(ground)]);
         option.distance = track.length * map.laps;

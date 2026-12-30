@@ -46,8 +46,10 @@ function approach(value: number, target: number, maxDelta: number): number {
  * Inti rasa mengemudinya: kecepatan belok dibatasi cengkeraman ban.
  * Rumusnya kecepatanPutar = gayaBelok / kecepatan, sehingga makin kencang
  * makin lebar radius beloknya. Pemain harus mengerem sebelum tikungan tajam.
+ *
+ * `slipstream` 0..1 adalah tarikan angin dari kendaraan di depan.
  */
-export function stepVehicle(s: VehicleState, input: DriveInput, surface: Surface, dt: number): void {
+export function stepVehicle(s: VehicleState, input: DriveInput, surface: Surface, dt: number, slipstream = 0): void {
   s.steer = approach(s.steer, input.steer, VEHICLE.steerSpeed * dt);
 
   // 1. Belok. Setir dibalik otomatis saat mundur, seperti mobil sungguhan.
@@ -66,7 +68,7 @@ export function stepVehicle(s: VehicleState, input: DriveInput, surface: Surface
   side *= Math.exp(-VEHICLE.gripRecovery * surface.grip * dt);
 
   // 3. Gas, rem, dan mundur.
-  const limit = VEHICLE.maxSpeed * surface.speed;
+  const limit = VEHICLE.maxSpeed * surface.speed * (1 + VEHICLE.slipstreamBoost * slipstream);
   if (input.brake > 0) {
     forward =
       forward > 0
@@ -77,7 +79,7 @@ export function stepVehicle(s: VehicleState, input: DriveInput, surface: Surface
   } else if (input.throttle > 0) {
     // Tenaga berkurang saat mendekati kecepatan maksimal, tapi tidak pernah nol.
     const ratio = Math.max(0, forward) / limit;
-    const power = Math.max(0.8, VEHICLE.acceleration * (1 - ratio * ratio));
+    const power = Math.max(0.8, VEHICLE.acceleration * (1 - ratio * ratio)) + VEHICLE.slipstreamPull * slipstream;
     forward = approach(forward, limit, power * input.throttle * dt);
   } else {
     forward = approach(forward, 0, VEHICLE.coastDrag * dt);

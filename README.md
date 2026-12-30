@@ -70,11 +70,13 @@ Then open the address shown in the terminal, usually `http://localhost:5173`.
 
 The small map in the top right shows the whole track. You are the yellow arrow, and each dot has the same color as its driver in the standings list.
 
+**To overtake, use the slipstream.** Tuck in right behind an opponent and the blue bar above your speed fills up. You can now reach about 172 km/h instead of 156. Pull out to the side before it fades, and go past.
+
 You can also change the bot difficulty, graphics quality, sound volume, and mouse sensitivity. Your best time on each map is saved in your browser.
 
 ## Under the hood
 
-- **Bots play by your rules.** They use the same physics and top speed as you. Difficulty only changes how bravely they corner and how often they misjudge one.
+- **Bots play by your rules.** They use the same physics and top speed as you. They catch your slipstream too. Difficulty only changes how bravely they corner and how often they misjudge one.
 - **They find their own racing line.** The game treats the line like a flexible strip laid between the road edges and lets it straighten itself, steering around mud and ice on the way. Bots then brake for the corners ahead.
 - **Every sound is calculated.** Engines, hooves, footsteps, and waves start as formulas, not recordings. They change with your speed and the surface under you.
 - **Driving feels the same on any screen.** Physics always runs at 60 steps per second, whether your monitor is 60 Hz or 144 Hz.

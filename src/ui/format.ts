@@ -1,5 +1,8 @@
 import { text } from '../i18n';
 
+/** 0x12202c menjadi "#12202c" */
+export const css = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
+
 /** 2468 menjadi "2,5 km", atau "2.5 km" dalam bahasa Inggris */
 export function formatDistance(meters: number): string {
   return `${text.decimal.format(meters / 1000)} km`;

@@ -1,8 +1,8 @@
-export type Screen = 'home' | 'garage' | 'settings' | 'playing' | 'paused' | 'results';
+export type Screen = 'home' | 'garage' | 'settings' | 'loading' | 'playing' | 'paused' | 'results';
 
 /**
  * Mengatur layar mana yang tampil. Setiap layar adalah <section data-for="nama"> di index.html,
- * dan `body[data-screen]` dipakai CSS untuk menyesuaikan sisanya.
+ * kecuali 'playing' dan 'loading' yang tidak punya menu. `body[data-screen]` dipakai CSS untuk menyesuaikan sisanya.
  */
 export class Screens {
   current: Screen = 'home';

@@ -3,6 +3,7 @@ import { resolveBarrier } from '../track/collision';
 import { stepVehicle, type DriveInput } from '../vehicle/VehiclePhysics';
 import type { Driver, Racer } from './Racer';
 import type { RacingLine } from './racingLine';
+import { nextSlipstream, shelterOf } from './slipstream';
 import { collideVehicles } from './vehicleCollision';
 
 const COUNTDOWN = 3;
@@ -48,9 +49,11 @@ export class Race {
 
     // Semua keputusan diambil dulu, baru semua bergerak, supaya urutan daftar tidak menguntungkan siapa pun.
     const inputs: DriveInput[] = this.racers.map((racer) => racer.driver.drive(racer, this, dt));
+    const shelters = this.racers.map((racer) => shelterOf(racer, this.racers, this.track));
     this.racers.forEach((racer, i) => {
       racer.input = inputs[i];
-      stepVehicle(racer.state, inputs[i], racer.surface, dt);
+      racer.slipstream = nextSlipstream(racer.slipstream, shelters[i], dt);
+      stepVehicle(racer.state, inputs[i], racer.surface, dt, racer.slipstream);
     });
 
     for (let i = 0; i < this.racers.length; i++) {

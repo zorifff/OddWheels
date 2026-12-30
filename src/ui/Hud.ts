@@ -19,6 +19,8 @@ function setText(element: HTMLElement, content: string): void {
 export class Hud {
   private speed = $('speed');
   private surface = $('surface');
+  private slipstream = $('slipstream');
+  private slipstreamBar = this.slipstream.querySelector<HTMLElement>('i')!;
   private position = $('position');
   private total = $('total');
   private map = $('map');
@@ -37,6 +39,10 @@ export class Hud {
     setText(this.speed, String(Math.round(Math.abs(forwardSpeed(player.state)) * 3.6)));
     setText(this.surface, text.surfaces[surfaceName(player.surface)]);
     this.surface.classList.toggle('slow', player.surface.speed < 1 || player.surface.grip < 0.85);
+
+    const pull = player.finishTime === null ? player.slipstream : 0;
+    this.slipstream.classList.toggle('on', pull > 0.08);
+    this.slipstreamBar.style.transform = `scaleX(${pull.toFixed(2)})`;
 
     const order = race.standings();
     setText(this.position, String(order.indexOf(player) + 1));

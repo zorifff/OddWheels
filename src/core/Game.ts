@@ -1,15 +1,14 @@
-import { ACESFilmicToneMapping, Box3, Group, PCFShadowMap, Vector3, WebGLRenderer, type Sprite } from 'three';
+import { ACESFilmicToneMapping, Box3, Group, PCFShadowMap, Vector3, WebGLRenderer, type Object3D, type Sprite } from 'three';
 import { text } from '../i18n';
 import { BotDriver } from '../race/BotDriver';
 import { BOT_SKILLS, COOLDOWN_SKILL } from '../race/bots';
 import { adjustSkill, DEFAULT_DIFFICULTY, type Difficulty } from '../race/difficulty';
 import { Race } from '../race/Race';
 import { Racer } from '../race/Racer';
-import { buildRacingLine, type RacingLine } from '../race/racingLine';
-import { buildScenery } from '../track/buildScenery';
-import { buildTrackMesh } from '../track/buildTrackMesh';
+import type { RacingLine } from '../race/racingLine';
+import { buildMap, builtMaps, type BuiltMap } from '../track/buildMap';
 import { THEMES, type Theme } from '../track/themes';
-import { Track, type TrackDefinition } from '../track/Track';
+import type { Track, TrackDefinition } from '../track/Track';
 import type { Hud } from '../ui/Hud';
 import { createNameTag, fadeNameTag } from '../vehicle/nameTag';
 import { drawBotSkins, SKINS, type Skin } from '../vehicle/skins';
@@ -18,11 +17,13 @@ import { forwardSpeed } from '../vehicle/VehiclePhysics';
 import type { Soundscape } from '../audio/Soundscape';
 import { Particles } from '../effects/Particles';
 import { VehicleSpray } from '../effects/VehicleSpray';
+import { WindLines } from '../effects/WindLines';
+import { breathe } from './breathe';
 import { createWorld, type World } from './createWorld';
-import { disposeScene } from './disposeScene';
 import { FollowCamera } from './FollowCamera';
 import { Input } from './Input';
 import { AdaptiveResolution, DEFAULT_QUALITY, type Quality } from './quality';
+import { releaseScene } from './releaseScene';
 import { gameTime } from './time';
 import { redrawText } from './worldText';
 
@@ -43,6 +44,7 @@ export type View = 'race' | 'showcase' | 'finish';
 
 /** Menghubungkan balapan dengan gambar, kamera, dan masukan pemain. */
 export class Game {
+  /** Belum ada sampai map pertama selesai dimuat. */
   track!: Track;
   readonly input = new Input();
   race!: Race;
@@ -51,6 +53,8 @@ export class Game {
   running = false;
   /** Pemain memegang kendali. Mati di menu dan layar hasil, walau bot masih melaju. */
   controlled = false;
+  /** Map sedang disiapkan. Selama itu tidak ada yang digambar. */
+  loading = true;
   /** Dipanggil satu kali saat pemain melewati garis finis. */
   onPlayerFinish: () => void = () => {};
 
@@ -58,12 +62,17 @@ export class Game {
   private world: World;
   private particles = new Particles();
   private spray = new VehicleSpray(this.particles);
+  private wind = new WindLines();
   private quality: Quality = DEFAULT_QUALITY;
   private adaptive = new AdaptiveResolution();
   private follow = new FollowCamera();
   private line!: RacingLine;
   /** Jalan dan pemandangan map yang sedang dimuat. */
   private scenery = new Group();
+  /** Bertambah setiap kali map diminta, supaya pemuatan yang sudah disusul berhenti sendiri. */
+  private request = 0;
+  /** Shader dan data map ini sudah ada di GPU. */
+  private warm = false;
   private view: View = 'race';
   /** Putaran kendaraan oleh pemain di menu (radian). */
   private showcaseTurn = 0;
@@ -82,7 +91,6 @@ export class Game {
 
   constructor(
     canvas: HTMLCanvasElement,
-    definition: TrackDefinition,
     private hud: Hud,
     private sound: Soundscape,
   ) {
@@ -91,33 +99,75 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.world = createWorld(this.renderer);
-    this.world.scene.add(this.particles.points);
-
-    this.loadMap(definition);
+    this.world.scene.add(this.particles.points, this.wind.mesh);
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
     this.renderer.setAnimationLoop((time) => this.frame(time));
   }
 
-  /** Mengganti map, lalu menyiapkan balapan baru di sana. */
-  loadMap(definition: TrackDefinition): void {
-    if (this.track?.definition !== definition) {
-      this.world.scene.remove(this.scenery);
-      disposeScene(this.scenery);
-      this.track = new Track(definition);
-      this.line = buildRacingLine(this.track);
-      this.scenery = new Group().add(buildTrackMesh(this.track), buildScenery(this.track));
-      this.world.scene.add(this.scenery);
-      const theme: Theme = THEMES[definition.theme];
-      this.world.applyTheme(theme);
-      this.spray.setTheme(theme);
-      this.sound.setMap(definition.theme);
-      this.particles.setLight(theme.sun.color, 0.45 + theme.sun.intensity * 0.22);
-      this.follow.setViewDistance(theme.fog[1]);
-      this.applyDetail();
+  /**
+   * Mengganti map, lalu menyiapkan balapan baru di sana. Map yang sama langsung siap tanpa memuat.
+   * Mengembalikan false kalau sudah disusul permintaan lain.
+   */
+  async loadMap(definition: TrackDefinition): Promise<boolean> {
+    const request = ++this.request;
+    const same = this.track?.definition === definition;
+    this.loading = !same || !this.warm;
+    if (same) {
+      this.newRace();
+    } else {
+      // Layar memuat harus sempat tampil sebelum pekerjaan berat dimulai.
+      await breathe();
+      if (request !== this.request) return false;
+      const map = await buildMap(definition);
+      if (request !== this.request) return false;
+      this.enterMap(map);
     }
+    if (!this.warm) {
+      await this.warmUp();
+      if (request !== this.request) return false;
+      this.warm = true;
+    }
+    this.loading = false;
+    return true;
+  }
+
+  private enterMap({ track, line, scenery }: BuiltMap): void {
+    this.world.scene.remove(this.scenery);
+    releaseScene(this.scenery);
+    this.warm = false;
+    this.track = track;
+    this.line = line;
+    this.scenery = scenery;
+    this.world.scene.add(scenery);
+    const { definition } = track;
+    const theme: Theme = THEMES[definition.theme];
+    this.world.applyTheme(theme);
+    this.spray.setTheme(theme);
+    this.sound.setMap(definition.theme);
+    this.particles.setLight(theme.sun.color, 0.45 + theme.sun.intensity * 0.22);
+    this.follow.setViewDistance(theme.fog[1]);
+    this.applyDetail();
     this.newRace();
+  }
+
+  /** Menyiapkan shader, lalu mengunggah seluruh map ke GPU, supaya tidak tersendat di tengah balapan. */
+  private async warmUp(): Promise<void> {
+    const { scene } = this.world;
+    await breathe();
+    await this.renderer.compileAsync(scene, this.follow.camera);
+    await breathe();
+    // Biasanya yang di luar pandangan dilewati. Kali ini semuanya digambar sekali, di balik layar memuat.
+    const skipped: Object3D[] = [];
+    scene.traverse((child) => {
+      if (!child.frustumCulled) return;
+      child.frustumCulled = false;
+      skipped.push(child);
+    });
+    this.renderer.render(scene, this.follow.camera);
+    for (const child of skipped) child.frustumCulled = true;
+    await breathe();
   }
 
   /** Menyiapkan balapan baru di garis start. Pemain mulai dari posisi paling belakang. */
@@ -154,7 +204,7 @@ export class Game {
   /** Mengganti kendaraan pemain dan menyiapkan ulang garis start. */
   setSkin(skin: Skin): void {
     this.skin = skin;
-    this.newRace();
+    if (this.track) this.newRace();
   }
 
   /** Langsung berlaku, juga di tengah balapan yang sedang dijeda. */
@@ -166,13 +216,14 @@ export class Game {
   /** Menulis ulang papan nama, gerbang, dan papan toko setelah bahasa diganti. */
   refreshText(): void {
     redrawText(this.world.scene);
+    for (const { scenery } of builtMaps()) if (scenery !== this.scenery) redrawText(scenery);
   }
 
   setView(view: View): void {
     if (view === this.view) return;
     this.view = view;
     this.showcaseTurn = 0;
-    this.follow.snapTo(this.player.state.heading);
+    if (this.player) this.follow.snapTo(this.player.state.heading);
   }
 
   turnShowcase(radians: number): void {
@@ -216,6 +267,7 @@ export class Game {
     const elapsed = time - this.lastTime;
     const dt = Math.min(0.1, Math.max(0, elapsed / 1000));
     this.lastTime = time;
+    if (this.loading) return;
     if (this.quality === 'otomatis' && this.adaptive.sample(elapsed)) this.resize();
     if (this.running || this.view === 'showcase') gameTime.value += dt;
 
@@ -259,6 +311,7 @@ export class Game {
     player.root.position.set(x, y, z);
     player.root.rotation.y = heading + this.showcaseTurn;
     if (dt > 0) player.animate({ speed: SHOWCASE_SPEED, steer: 0 }, dt);
+    this.wind.hide();
     this.input.consumeMouse();
     this.follow.showcase(player.root.position, heading);
     this.world.followSun(player.root.position);
@@ -288,6 +341,7 @@ export class Game {
     if (this.view === 'finish') this.follow.orbitFront(this.playerPosition, state.heading, dt);
     else this.follow.update(this.playerPosition, state.heading, speed, this.controlled ? mouse : NO_MOUSE, dt);
     const playerModel = this.models[this.models.length - 1];
+    this.wind.update(playerModel.root, this.player.finishTime === null ? this.player.slipstream : 0, dt);
     this.garage.forEach(({ model, tag }) => {
       if (model === playerModel) tag.visible = false;
       else fadeNameTag(tag, this.follow.camera);
