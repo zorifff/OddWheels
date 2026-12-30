@@ -2,8 +2,10 @@ import { text } from '../i18n';
 import type { Race } from '../race/Race';
 import type { Racer } from '../race/Racer';
 import { surfaceName } from '../vehicle/config';
+import { findSkin } from '../vehicle/skins';
 import { forwardSpeed } from '../vehicle/VehiclePhysics';
 import { formatDistance, formatTime } from './format';
+import { MiniMap } from './MiniMap';
 import { racerName } from './racerName';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -27,9 +29,11 @@ export class Hud {
   private message = $('message');
   private title = $('title');
   private warning = $('warning');
+  private miniMap = new MiniMap();
   private shownOrder = '';
 
   update(race: Race, player: Racer): void {
+    this.miniMap.update(race);
     setText(this.speed, String(Math.round(Math.abs(forwardSpeed(player.state)) * 3.6)));
     setText(this.surface, text.surfaces[surfaceName(player.surface)]);
     this.surface.classList.toggle('slow', player.surface.speed < 1 || player.surface.grip < 0.85);
@@ -52,7 +56,10 @@ export class Hud {
       this.standings.replaceChildren(
         ...order.map((racer) => {
           const item = document.createElement('li');
-          item.textContent = racerName(racer);
+          // Warnanya sama dengan penanda di peta kecil.
+          const dot = document.createElement('i');
+          if (racer !== player) dot.style.background = findSkin(racer.id).color;
+          item.append(dot, racerName(racer));
           item.classList.toggle('me', racer === player);
           return item;
         }),

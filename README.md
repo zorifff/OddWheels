@@ -68,6 +68,8 @@ Then open the address shown in the terminal, usually `http://localhost:5173`.
 | <kbd>R</kbd> | Back to the road |
 | <kbd>Esc</kbd> | Pause |
 
+The small map in the top right shows the whole track. You are the yellow arrow, and each dot has the same color as its driver in the standings list.
+
 You can also change the bot difficulty, graphics quality, sound volume, and mouse sensitivity. Your best time on each map is saved in your browser.
 
 ## Under the hood

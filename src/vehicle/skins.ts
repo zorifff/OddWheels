@@ -18,57 +18,69 @@ export interface Skin {
   id: SkinId;
   /** Setengah jarak roda kiri dan kanan (meter), hanya untuk letak semburan debu. */
   stance: number;
+  /** Warna penandanya di peta kecil dan daftar urutan. Kuning disimpan untuk pemain. */
+  color: string;
   create: () => VehicleModel;
 }
 
 export const SKINS: Skin[] = [
   {
     id: 'burger',
+    color: '#ff9d3b',
     stance: 1.1,
     create: createBurgerCar,
   },
   {
     id: 'kayu',
+    color: '#d9b98a',
     stance: 1.1,
     create: createWoodCar,
   },
   {
     id: 'klasik',
+    color: '#3fae7c',
     stance: 1.05,
     create: createClassicCar,
   },
   {
     id: 'sport',
+    color: '#f2333d',
     stance: 1,
     create: createSportsCar,
   },
   {
     id: 'eskrim',
+    color: '#ffa3c4',
     stance: 0.95,
     create: createIceCreamTruck,
   },
   {
     id: 'kuda',
+    color: '#a8622f',
     stance: 0.25,
     create: createHorse,
   },
   {
     id: 'sepeda',
+    color: '#2bd4cb',
     stance: 0.05,
     create: createBicycle,
   },
   {
     id: 'motor',
+    color: '#4a8bff',
     stance: 0.1,
     create: createMotorcycle,
   },
   {
     id: 'skateboard',
+    color: '#a768f2',
     stance: 0.2,
     create: createSkateboard,
   },
   {
     id: 'pelari',
+    color: '#ffffff',
     stance: 0.18,
     create: createRunner,
   },

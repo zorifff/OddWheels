@@ -19,6 +19,20 @@ body:not([data-screen='playing'], [data-screen='paused']) .hud { display: none; 
 #lap, #left, #time { font-size: 20px; }
 #standings { margin: 14px 0 0; padding: 0; list-style-position: inside; font-size: 16px; font-weight: 600; line-height: 1.55; }
 #standings .me { color: #ffd84d; font-weight: 800; }
+#standings i { display: inline-block; width: 11px; height: 11px; margin-right: 8px; border-radius: 50%; background: #ffd84d; box-shadow: 0 0 0 1.5px #12202c; }
+
+/* Peta kecil: rute dari atas dan letak semua pembalap */
+#minimap {
+  right: 20px; top: 20px; width: clamp(180px, 20vw, 300px); aspect-ratio: 260 / 190;
+  border-radius: 14px; background: rgb(18 32 44 / 45%);
+}
+#minimap path, #minimap line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#minimap .edge { stroke: rgb(18 32 44 / 75%); stroke-width: 8.5; }
+#minimap .road { stroke: #c3ced6; stroke-width: 4.5; }
+#minimap .start-edge { stroke: #12202c; stroke-width: 6; }
+#minimap .start { stroke: #fff; stroke-width: 3; }
+#minimap circle, #minimap .me { stroke: #12202c; stroke-width: 1.6; }
+#minimap .me { fill: #ffd84d; }
 
 #speed-info { right: 28px; bottom: 24px; text-align: right; }
 #speed { font-size: 72px; font-weight: 800; line-height: 0.95; font-variant-numeric: tabular-nums; }
