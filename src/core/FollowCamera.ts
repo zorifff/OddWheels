@@ -14,6 +14,8 @@ const SHOWCASE_SIDE = 0.54;
 const DISTANCE = 8.5;
 const LOOK_HEIGHT = 1.9;
 const MIN_HEIGHT = 0.5;
+/** Bagian kemiringan jalan yang diikuti kamera. Kalau diikuti penuh, tanjakan malah terlihat seperti jalan datar. */
+const SLOPE_FOLLOW = 0.35;
 /** Lama mouse diam sebelum kamera berputar kembali ke belakang kendaraan. */
 const RECENTER_DELAY = 2;
 
@@ -29,6 +31,8 @@ export class FollowCamera {
   private yaw = 0;
   private pitch = DEFAULT_PITCH;
   private idle = 0;
+  /** Kemiringan jalan yang sudah dihaluskan. Positif = menanjak. */
+  private slope = 0;
   private lookAt = new Vector3();
   private width = 1;
   private height = 1;
@@ -60,15 +64,16 @@ export class FollowCamera {
   }
 
   /** Langsung ke belakang kendaraan tanpa transisi. */
-  snapTo(heading: number): void {
+  snapTo(heading: number, slope = 0): void {
     this.followYaw = heading;
+    this.slope = slope;
     this.targetYaw = this.yaw = this.idle = 0;
     this.targetPitch = this.pitch = DEFAULT_PITCH;
     this.camera.fov = BASE_FOV;
     this.camera.clearViewOffset();
   }
 
-  update(target: Vector3, heading: number, speed: number, mouse: { x: number; y: number }, dt: number): void {
+  update(target: Vector3, heading: number, speed: number, mouse: { x: number; y: number }, dt: number, slope = 0): void {
     if (mouse.x !== 0 || mouse.y !== 0) {
       this.idle = 0;
       const scale = BASE_SENSITIVITY * this.sensitivity;
@@ -86,6 +91,7 @@ export class FollowCamera {
     this.pitch = MathUtils.damp(this.pitch, this.targetPitch, 22, dt);
 
     this.followHeading(heading, 6, dt);
+    this.slope = MathUtils.damp(this.slope, slope, 5, dt);
 
     const rush = MathUtils.clamp(speed / VEHICLE.maxSpeed, 0, 1);
     let distance = DISTANCE + rush * 1.2;
@@ -97,7 +103,8 @@ export class FollowCamera {
     this.lookAt.copy(target).setY(target.y + LOOK_HEIGHT);
     this.camera.position.set(
       this.lookAt.x - Math.sin(yaw) * flat,
-      this.lookAt.y + Math.sin(this.pitch) * distance,
+      // Di turunan jalan di belakang lebih tinggi, jadi kamera ikut naik supaya tidak menyentuhnya.
+      this.lookAt.y + Math.sin(this.pitch) * distance - this.slope * SLOPE_FOLLOW * flat * Math.cos(this.yaw),
       this.lookAt.z - Math.cos(yaw) * flat,
     );
     this.camera.lookAt(this.lookAt);

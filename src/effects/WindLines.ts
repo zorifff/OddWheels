@@ -41,7 +41,7 @@ export class WindLines {
     this.time += dt;
     this.material.opacity = strength * MAX_OPACITY;
     this.mesh.position.copy(vehicle.position);
-    this.mesh.rotation.y = vehicle.rotation.y;
+    this.mesh.rotation.copy(vehicle.rotation);
     this.lines.forEach(({ x, y, at, length }, i) => {
       const along = (at + (this.time * FLOW) / (FRONT - BACK)) % 1;
       // Memendek di kedua ujung, supaya tidak muncul dan hilang mendadak.

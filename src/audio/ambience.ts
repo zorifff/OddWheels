@@ -86,6 +86,14 @@ export const AMBIENCES: Record<ThemeName, Ambience> = {
     ],
     visitors: [{ samples: ['crow'], every: [8, 20], shot: { gain: 0.07, lowpass: 2200 } }],
   },
+  cliff: {
+    echo: 0.24,
+    beds: [
+      { sample: 'pink', filter: { type: 'bandpass', frequency: 400, q: 1.4 }, gain: 0.42, swell: [9.1, 0.7] },
+      { sample: 'pink', filter: { type: 'bandpass', frequency: 860, q: 4 }, gain: 0.26, swell: [6.7, 0.9] },
+    ],
+    visitors: [{ samples: ['hawk'], every: [9, 22], shot: { gain: 0.06, lowpass: 3600 } }],
+  },
 };
 
 /** Suasana satu map: angin, ombak, serangga, dan penghuninya. */

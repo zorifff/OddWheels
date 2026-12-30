@@ -147,6 +147,26 @@ export const THEMES = {
     rail: [0xc8382f, 0x4a5461],
     railKind: 'metal',
   },
+  cliff: {
+    sky: 0xd9e2e2,
+    zenith: 0x4a83b5,
+    clouds: 0.5,
+    cloudColor: 0xfffaf0,
+    fog: [170, 950],
+    sun: { color: 0xffe6bd, intensity: 3, direction: [0.6, 0.66, -0.45] },
+    ambient: { sky: 0xd8e6f2, ground: 0x86795a, intensity: 1.45 },
+    ground: 0x858f4c,
+    groundAlt: 0xa49a5e,
+    groundKind: 'grass',
+    shoulder: 0x9c9163,
+    hills: { start: 22, end: 150, height: 16, scale: 80 },
+    road: 0x585a5f,
+    roadKind: 'asphalt',
+    line: 0xf6efdc,
+    curb: [0xdd7a2a, 0xf6f2ea],
+    rail: [0xf0ede4, 0xdd7a2a],
+    railKind: 'metal',
+  },
 } as const satisfies Record<string, Theme>;
 
 export type ThemeName = keyof typeof THEMES;

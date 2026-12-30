@@ -51,6 +51,8 @@ export interface TrackSample {
   halfWidth: number;
   /** Jarak pagar dari garis tengah di titik ini. */
   barrier: number;
+  /** Kemiringan jalan: naik sekian meter setiap satu meter maju. Negatif = turun. */
+  grade: number;
   onBridge: boolean;
 }
 
@@ -67,6 +69,14 @@ export interface TrackProjection {
   tangentZ: number;
   halfWidth: number;
   barrier: number;
+  /** Kemiringan searah jalan, lihat TrackSample. */
+  grade: number;
+}
+
+/** Kemiringan yang dirasakan kendaraan dengan arah hadap tertentu: ke depan, dan ke sisi kirinya. */
+export function slopeAt({ grade, tangentX, tangentZ }: TrackProjection, heading: number): { ahead: number; left: number } {
+  const [sin, cos] = [Math.sin(heading), Math.cos(heading)];
+  return { ahead: grade * (sin * tangentX + cos * tangentZ), left: grade * (cos * tangentX - sin * tangentZ) };
 }
 
 const SAMPLE_SPACING = 2;
@@ -103,6 +113,7 @@ export class Track {
         tangent,
         right: new Vector3(-tangent.z, 0, tangent.x).normalize(),
         curvature: 0,
+        grade: tangent.y / Math.hypot(tangent.x, tangent.z),
         ...this.widthAt(i * this.spacing),
       };
     });
@@ -208,6 +219,7 @@ export class Track {
       tangentZ,
       halfWidth: MathUtils.lerp(a.halfWidth, b.halfWidth, t),
       barrier: MathUtils.lerp(a.barrier, b.barrier, t),
+      grade: MathUtils.lerp(a.grade, b.grade, t),
     };
   }
 }

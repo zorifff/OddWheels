@@ -9,9 +9,14 @@ const CELL = 9;
 const MARGIN = 340;
 /** Tanah berada sedikit di bawah jalan, supaya keduanya tidak berebut tempat. */
 const BASE = -0.16;
+/** Di map berbukit tanahnya lebih rendah lagi, karena petaknya tidak bisa mengikuti jalan setepat itu. */
+const HILLY_SINK = 0.3;
+/** Sejauh ini dari pagar, bukit yang dilalui jalan sudah turun kembali ke lembah. */
+const SLOPE_START = 5;
+const SLOPE_END = 150;
 
 /**
- * Tanah di sekitar lintasan. Rata di dalam pagar karena di sanalah kendaraan melaju,
+ * Tanah di sekitar lintasan. Setinggi jalan di dalam pagar karena di sanalah kendaraan melaju,
  * lalu bergelombang menjadi bukit di luarnya. Murni pemandangan: fisika tidak memakainya.
  */
 export class Terrain {
@@ -37,15 +42,23 @@ export class Terrain {
     this.clearances = new Float32Array(this.size ** 2);
 
     const samples = track.samples.filter((_, i) => i % 4 === 0);
+    const hilly = samples.some(({ position }) => position.y !== 0);
     const { hills } = theme;
     for (let row = 0; row < this.size; row++) {
       for (let column = 0; column < this.size; column++) {
         const x = this.x0 + column * CELL;
         const z = this.z0 + row * CELL;
         let nearest = Infinity;
+        let weights = 0;
+        let roadHeight = 0;
         for (const { position } of samples) {
           const squared = (position.x - x) ** 2 + (position.z - z) ** 2;
           if (squared < nearest) nearest = squared;
+          if (!hilly) continue;
+          // Rata-rata tinggi jalan, dengan bobot terbesar pada jalan yang terdekat.
+          const weight = (squared + 40) ** -3;
+          weights += weight;
+          roadHeight += weight * position.y;
         }
         const clearance = Math.sqrt(nearest) - samples[0].barrier;
         const edge = Math.min(row, column, this.size - 1 - row, this.size - 1 - column) / 12;
@@ -53,7 +66,8 @@ export class Terrain {
         // Punggung tajam seperti bukit pasir yang ditiup angin.
         if (hills.dunes) bump = 1 - Math.abs(bump * 2 - 1) * 1.6;
         const rise = MathUtils.smoothstep(clearance, hills.start, hills.end) * Math.min(1, edge);
-        const height = BASE + Math.max(0, bump - 0.22) * hills.height * 1.35 * rise;
+        const base = hilly ? BASE - HILLY_SINK + (roadHeight / weights) * (1 - MathUtils.smoothstep(clearance, SLOPE_START, SLOPE_END)) * Math.min(1, edge) : BASE;
+        const height = base + Math.max(0, bump - 0.22) * hills.height * 1.35 * rise;
         const i = row * this.size + column;
         this.clearances[i] = clearance;
         this.heights[i] = shape(x, z, height);

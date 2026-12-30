@@ -75,12 +75,15 @@ export class BotDriver implements Driver {
     // Rem: kecepatan tertinggi sekarang yang masih sempat diturunkan sebelum tikungan di depan.
     const cornering = VEHICLE.corneringPower * this.skill.pace * this.mood;
     const braking = VEHICLE.brakePower * racer.surface.grip * 0.6;
+    const here = track.sample(at.index).position.y;
     let safe = Infinity;
     for (let k = 0; k * track.spacing < 70; k++) {
       const index = (at.index + k + n) % n;
       const grip = Math.min(line.grips[index], k < 3 ? racer.surface.grip : 1);
       const corner = (cornering * grip) / Math.max(line.curvatures[index], 1e-4);
-      safe = Math.min(safe, corner + 2 * braking * k * track.spacing);
+      // Tikungan yang lebih rendah harus direm lebih awal, karena turunan melawan rem.
+      const climb = track.sample(index).position.y - here;
+      safe = Math.min(safe, corner + 2 * braking * k * track.spacing + 2 * VEHICLE.slopePull * climb);
     }
     safe = Math.sqrt(safe);
 

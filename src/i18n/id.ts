@@ -64,6 +64,7 @@ export const id = {
     rawa: 'Rawa Berkabut',
     gurun: 'Gurun Merah',
     pegunungan: 'Pegunungan Salju',
+    jurang: 'Bukit Jurang',
     latihan: 'Sirkuit Latihan',
   },
   surfaces: {

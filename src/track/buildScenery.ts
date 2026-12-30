@@ -2,6 +2,7 @@ import type { Group } from 'three';
 import { withDetail } from '../core/smooth';
 import { beachScenery } from './scenery/beach';
 import { cityScenery } from './scenery/city';
+import { cliffScenery } from './scenery/cliff';
 import { desertScenery } from './scenery/desert';
 import { meadowScenery } from './scenery/meadow';
 import { mountainScenery } from './scenery/mountain';
@@ -17,6 +18,7 @@ const SCENERY: Record<ThemeName, (kit: SceneryKit) => void> = {
   swamp: swampScenery,
   desert: desertScenery,
   mountain: mountainScenery,
+  cliff: cliffScenery,
 };
 
 export function buildScenery(track: Track): Group {

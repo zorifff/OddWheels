@@ -8,7 +8,7 @@ import { Racer } from '../race/Racer';
 import type { RacingLine } from '../race/racingLine';
 import { buildMap, builtMaps, type BuiltMap } from '../track/buildMap';
 import { THEMES, type Theme } from '../track/themes';
-import type { Track, TrackDefinition } from '../track/Track';
+import { slopeAt, type Track, type TrackDefinition } from '../track/Track';
 import type { Hud } from '../ui/Hud';
 import { createNameTag, fadeNameTag } from '../vehicle/nameTag';
 import { drawBotSkins, SKINS, type Skin } from '../vehicle/skins';
@@ -195,6 +195,8 @@ export class Game {
       const top = new Box3().setFromObject(entry.model.root).max.y;
       entry.tag.position.y = Math.max(entry.tag.position.y, top + 0.2);
       entry.model.root.add(entry.tag);
+      // Arah hadap diputar lebih dulu, baru dimiringkan mengikuti jalan.
+      entry.model.root.rotation.order = 'YXZ';
       this.world.scene.add(entry.model.root);
       this.garage.set(skin, entry);
     }
@@ -301,6 +303,12 @@ export class Game {
     });
   }
 
+  /** Memutar kendaraan ke arah hadapnya, lalu merebahkannya di atas jalan yang miring. */
+  private tilt({ root }: VehicleModel, racer: Racer, heading: number): void {
+    const { ahead, left } = slopeAt(racer.at, heading);
+    root.rotation.set(-Math.atan(ahead), heading, Math.atan(left));
+  }
+
   private drawShowcase(dt: number): void {
     const player = this.models[this.models.length - 1];
     const { x, y, z, heading } = this.player.state;
@@ -309,7 +317,7 @@ export class Game {
       tag.visible = false;
     });
     player.root.position.set(x, y, z);
-    player.root.rotation.y = heading + this.showcaseTurn;
+    this.tilt(player, this.player, heading + this.showcaseTurn);
     if (dt > 0) player.animate({ speed: SHOWCASE_SPEED, steer: 0 }, dt);
     this.wind.hide();
     this.input.consumeMouse();
@@ -326,7 +334,7 @@ export class Game {
       const model = this.models[i];
       model.root.visible = true;
       model.root.position.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
-      model.root.rotation.y = a.heading + (b.heading - a.heading) * t;
+      this.tilt(model, racer, a.heading + (b.heading - a.heading) * t);
       if (dt > 0) {
         model.animate({ speed: forwardSpeed(b), steer: b.steer }, dt);
         this.spray.update(racer, this.racerSkins[i].stance, this.follow.camera.position, dt);
@@ -339,7 +347,7 @@ export class Game {
     // Selalu dikosongkan, tapi hanya dipakai saat bermain: di menu, mouse tidak boleh memutar kamera.
     const mouse = this.input.consumeMouse();
     if (this.view === 'finish') this.follow.orbitFront(this.playerPosition, state.heading, dt);
-    else this.follow.update(this.playerPosition, state.heading, speed, this.controlled ? mouse : NO_MOUSE, dt);
+    else this.follow.update(this.playerPosition, state.heading, speed, this.controlled ? mouse : NO_MOUSE, dt, slopeAt(this.player.at, state.heading).ahead);
     const playerModel = this.models[this.models.length - 1];
     this.wind.update(playerModel.root, this.player.finishTime === null ? this.player.slipstream : 0, dt);
     this.garage.forEach(({ model, tag }) => {

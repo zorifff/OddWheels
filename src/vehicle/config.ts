@@ -12,6 +12,10 @@ export const VEHICLE = {
   slipstreamBoost: 0.1,
   /** Tambahan tenaga (m/s²) dari tarikan angin, supaya dorongannya langsung terasa. */
   slipstreamPull: 3,
+  /** Perubahan kecepatan maksimal di jalan miring. Tanjakan 7% menguranginya 8%, turunan 7% menambahnya 8%. */
+  slopeSpeed: 1.1,
+  /** Tarikan ke bawah (m/s²) per satuan kemiringan. Lebih kuat dari aslinya, sebanding dengan rem dan gas game ini. */
+  slopePull: 26,
   brakePower: 38,
   /** Perlambatan saat gas dilepas. */
   coastDrag: 4,

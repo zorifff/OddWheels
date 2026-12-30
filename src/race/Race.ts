@@ -1,4 +1,4 @@
-import type { Track } from '../track/Track';
+import { slopeAt, type Track } from '../track/Track';
 import { resolveBarrier } from '../track/collision';
 import { stepVehicle, type DriveInput } from '../vehicle/VehiclePhysics';
 import type { Driver, Racer } from './Racer';
@@ -53,7 +53,7 @@ export class Race {
     this.racers.forEach((racer, i) => {
       racer.input = inputs[i];
       racer.slipstream = nextSlipstream(racer.slipstream, shelters[i], dt);
-      stepVehicle(racer.state, inputs[i], racer.surface, dt, racer.slipstream);
+      stepVehicle(racer.state, inputs[i], racer.surface, dt, racer.slipstream, slopeAt(racer.at, racer.state.heading).ahead);
     });
 
     for (let i = 0; i < this.racers.length; i++) {

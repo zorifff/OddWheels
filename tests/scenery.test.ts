@@ -41,7 +41,8 @@ describe('tanah pemandangan', () => {
       let highest = -Infinity;
       for (const s of track.samples) {
         for (const offset of [-s.barrier, 0, s.barrier]) {
-          highest = Math.max(highest, terrain.height(s.position.x + s.right.x * offset, s.position.z + s.right.z * offset));
+          const ground = terrain.height(s.position.x + s.right.x * offset, s.position.z + s.right.z * offset);
+          highest = Math.max(highest, ground - s.position.y);
         }
       }
       expect(highest).toBeLessThan(-0.1);

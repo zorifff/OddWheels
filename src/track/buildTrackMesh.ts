@@ -74,6 +74,14 @@ function texturedMaterial(kind: GroundKind, bump: number, options: ConstructorPa
   return material;
 }
 
+/** Arah tegak lurus permukaan jalan, supaya tanjakan menerima cahaya dengan benar. */
+function roadNormal(track: Track, index: number): Vector3 {
+  const { grade, tangent } = track.sample(index);
+  if (grade === 0) return UP;
+  const flat = Math.hypot(tangent.x, tangent.z);
+  return new Vector3((-grade * tangent.x) / flat, 1, (-grade * tangent.z) / flat).normalize();
+}
+
 type CrossSection = [offset: number, lift: number, color: Color, alpha?: number][];
 
 /** Membangun seluruh jalan dari data lintasan: permukaan, garis, curb, rintangan, pagar, panah, dan gerbang. */
@@ -99,8 +107,11 @@ export function buildTrackMesh(track: Track): Group {
     }),
   );
 
-  const sectionPoints = (index: number, section: CrossSection): RibbonPoint[] =>
-    section.map(([offset, lift, tint, alpha]) => ({ position: edge(track, index, offset, lift), normal: UP, color: tint, alpha }));
+  const sectionPoints = (index: number, section: CrossSection): RibbonPoint[] => {
+    const normal = roadNormal(track, index);
+    return section.map(([offset, lift, tint, alpha]) => ({ position: edge(track, index, offset, lift), normal, color: tint, alpha }));
+  };
+  const hilly = track.samples.some(({ position }) => position.y !== 0);
   const shoulderColor = color(theme.shoulder);
   const roadColor = color(theme.road);
   /** Debu dari bahu jalan yang terbawa ke tepi aspal. */
@@ -125,6 +136,8 @@ export function buildTrackMesh(track: Track): Group {
       [side * Math.min(half + 1.3, barrier), -0.03, shoulderColor],
       [side * (barrier + 0.8), -0.1, shoulderColor],
     ];
+    // Tanah di map berbukit sedikit lebih rendah, jadi bahunya diteruskan miring sampai masuk ke dalamnya.
+    if (hilly) cells.push([side * (barrier + 4.5), -1.5, shoulderColor]);
     return side < 0 ? cells.reverse() : cells;
   };
 

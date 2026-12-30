@@ -63,6 +63,7 @@ export const en: Text = {
     rawa: 'Misty Swamp',
     gurun: 'Red Desert',
     pegunungan: 'Snowy Mountains',
+    jurang: 'Canyon Hills',
     latihan: 'Practice Circuit',
   },
   surfaces: {
