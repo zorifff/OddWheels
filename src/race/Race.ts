@@ -77,7 +77,7 @@ export class Race {
     racer.at = track.project(racer.state.x, racer.state.z, racer.at.index);
     racer.impact.rail = Math.max(racer.impact.rail, resolveBarrier(racer.state, racer.at, dt));
     racer.state.y = racer.at.height;
-    racer.surface = track.surfaceAt(racer.at.distance, racer.at.lateral);
+    racer.surface = track.surfaceAt(racer.at.distance, racer.at.lateral, racer.at.shortcut);
 
     // Garis start adalah meter 0 sekaligus meter terakhir, jadi lompatannya diluruskan.
     let moved = racer.at.distance - before;

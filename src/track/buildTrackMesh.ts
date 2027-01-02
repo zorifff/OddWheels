@@ -32,7 +32,7 @@ import { RibbonBatch, type RibbonPoint } from './RibbonBatch';
 import { rock } from './scenery/rocks';
 import { buildSuspensionBridge } from './suspensionBridge';
 import { THEMES, type Theme } from './themes';
-import type { Patch, Track } from './Track';
+import type { BuiltShortcut, Patch, Track, TrackSample } from './Track';
 
 /** Bahan rintangan di atas jalan. Yang basah dan licin memantulkan langit. */
 const PATCHES: Partial<Record<SurfaceName, { color: number; kind: GroundKind; roughness: number; bump: number; lift: number; alpha: number }>> = {
@@ -260,6 +260,9 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
       // Jembatan gantung punya pagar tali sendiri.
       if (track.isSuspended(i)) continue;
       for (const side of [-1, 1]) {
+        const midA = edge(track, i, side * s.barrier, 0);
+        const midB = edge(track, i + 1, side * next.barrier, 0);
+        if (track.insideShortcut((midA.x + midB.x) / 2, (midA.z + midB.z) / 2, -0.12)) continue;
         const tint = s.onBridge ? plankRail : railColors[i % 6 < 3 ? 0 : 1];
         rails.bridge(railSection(i, side, tint), railSection(i + 1, side, tint));
       }
@@ -286,7 +289,141 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
   }
 
   if (sway) for (const bridge of definition.bridges ?? []) if (bridge.suspended) group.add(buildSuspensionBridge(track, bridge, sway));
+  for (const sc of track.shortcuts) group.add(buildShortcutMesh(track, sc, theme, materials, hilly));
   group.add(...buildPebbleClusters(track), buildPosts(track, theme), ...buildCornerSigns(track), buildStartGate(track));
+  return group;
+}
+
+const SHORTCUT_KIND: Partial<Record<SurfaceName, { kind: GroundKind; color: number }>> = {
+  gravel: { kind: 'gravel', color: GRAVEL },
+  dirt: { kind: 'soil', color: 0x7d6549 },
+  sandRoad: { kind: 'sand', color: 0xd49a56 },
+  wetSand: { kind: 'sand', color: 0x9a7443 },
+  sidewalk: { kind: 'pavement', color: 0x7b7888 },
+  ice: { kind: 'snow', color: 0xb6dfee },
+};
+
+/** Membangun permukaan, bahu, pagar, dan patok penanda untuk satu jalur pintas bercabang. */
+function buildShortcutMesh(
+  track: Track,
+  shortcut: BuiltShortcut,
+  theme: Theme,
+  materials: { shoulder: Material; wood: Material; rail: Material },
+  hilly: boolean,
+): Group {
+  const group = new Group();
+  const { samples, definition: sc } = shortcut;
+  const shoulderColor = color(theme.shoulder);
+  const rail = theme.railKind === 'wood' ? LOG : W_BEAM;
+  const railColors = theme.rail.map(color);
+  const plankRail = color(PLANKS[1]);
+
+  const sampleEdge = (s: TrackSample, offset: number, lift: number) =>
+    s.position.clone().addScaledVector(s.right, offset).setY(s.position.y + lift);
+  const sampleNormal = ({ grade, tangent }: TrackSample) => {
+    if (grade === 0) return UP;
+    const flat = Math.hypot(tangent.x, tangent.z);
+    return new Vector3((-grade * tangent.x) / flat, 1, (-grade * tangent.z) / flat).normalize();
+  };
+  const pointsAt = (s: TrackSample, section: CrossSection): RibbonPoint[] => {
+    const normal = sampleNormal(s);
+    return section.map(([offset, lift, tint, alpha]) => ({ position: sampleEdge(s, offset, lift), normal, color: tint, alpha }));
+  };
+
+  const isWood = sc.surface === 'wood';
+  const surfaceRecipe = SHORTCUT_KIND[sc.surface] ?? { kind: theme.roadKind, color: theme.road };
+  const roadMaterial = isWood ? materials.wood : texturedMaterial(surfaceRecipe.kind, 0.9, { roughness: 0.94 });
+  const baseColor = color(surfaceRecipe.color);
+  const verge = shoulderColor.clone().lerp(baseColor, 0.42);
+
+  const road = new RibbonBatch(groundTexture(isWood ? 'wood' : surfaceRecipe.kind).meters);
+  const shoulder = new RibbonBatch(groundTexture(theme.groundKind).meters);
+  const rails = new RibbonBatch(groundTexture('wood').meters);
+
+  const scRoadSection = (s: TrackSample): CrossSection => {
+    const half = s.halfWidth;
+    const tone = baseColor.clone().multiplyScalar(0.9 + noise(s.position.x / 9 + 25, s.position.z / 9 + 25) * 0.2);
+    const rut = tone.clone().multiplyScalar(0.85);
+    return [
+      [-half, 0.02, verge],
+      [-half * 0.55, 0.025, rut],
+      [0, 0.035, tone],
+      [half * 0.55, 0.025, rut],
+      [half, 0.02, verge],
+    ];
+  };
+  const scShoulderSection = (s: TrackSample, side: number): CrossSection => {
+    const cells: CrossSection = [
+      [side * (s.halfWidth - 0.05), 0.01, verge],
+      [side * s.barrier, -0.04, shoulderColor],
+      [side * (s.barrier + 0.75), -0.12, shoulderColor],
+    ];
+    if (hilly) cells.push([side * (s.barrier + 1.6), -1, shoulderColor], [side * (s.barrier + 2.6), -6.5, shoulderColor]);
+    return side < 0 ? cells.reverse() : cells;
+  };
+  const scRailSection = (s: TrackSample, side: number, tint: Color): RibbonPoint[] => {
+    const points = rail.map(({ out, y, normalOut, normalY }) => ({
+      position: sampleEdge(s, side * (s.barrier + out), y),
+      normal: s.right.clone().multiplyScalar(side * normalOut).setY(normalY).normalize(),
+      color: tint,
+    }));
+    return side < 0 ? points.reverse() : points;
+  };
+
+  for (let i = 0; i < samples.length - 1; i++) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    if (isWood) {
+      const boards = 4;
+      for (let k = 0; k < boards; k++) {
+        const n = i * boards + k;
+        const tint = color(PLANKS[(n * 7) % PLANKS.length]).multiplyScalar(0.88 + ((n * 37) % 10) / 40);
+        const lift = 0.02 + ((n * 13) % 5) * 0.005;
+        const [from, to] = [(k + 0.05) / boards, (k + 0.93) / boards].map((t) =>
+          [-1, 1].map((side): RibbonPoint => ({
+            position: sampleEdge(a, side * (a.barrier + 0.25), lift).lerp(sampleEdge(b, side * (b.barrier + 0.25), lift), t),
+            normal: UP,
+            color: tint,
+          })),
+        );
+        road.bridge(from, to);
+      }
+    } else {
+      road.bridge(pointsAt(a, scRoadSection(a)), pointsAt(b, scRoadSection(b)));
+      for (const side of [-1, 1]) shoulder.bridge(pointsAt(a, scShoulderSection(a, side)), pointsAt(b, scShoulderSection(b, side)));
+    }
+
+    for (const side of [-1, 1]) {
+      const mid = sampleEdge(a, side * a.barrier, 0).lerp(sampleEdge(b, side * b.barrier, 0), 0.5);
+      if (track.insideMain(mid.x, mid.z, -0.12)) continue;
+      const tint = isWood ? plankRail : railColors[i % 6 < 3 ? 0 : 1];
+      rails.bridge(scRailSection(a, side, tint), scRailSection(b, side, tint));
+    }
+  }
+
+  for (const [batch, material, shadow] of [
+    [shoulder, materials.shoulder, false],
+    [road, roadMaterial, isWood],
+    [rails, materials.rail, true],
+  ] as const) {
+    if (batch.empty) continue;
+    const mesh = batch.build(material);
+    mesh.receiveShadow = true;
+    mesh.castShadow = shadow;
+    group.add(mesh);
+  }
+
+  // Patok kuning-oranye di mulut masuk jalur pintas sebagai isyarat visual bagi pemain yang jeli.
+  const entry = samples[Math.min(3, samples.length - 1)];
+  const markerMat = new MeshStandardMaterial({ color: 0xffb830, roughness: 0.4 });
+  for (const side of [-1, 1]) {
+    const pos = sampleEdge(entry, side * (entry.halfWidth + 0.45), 0.65);
+    if (track.insideMain(pos.x, pos.z, -1.5)) continue;
+    const bollard = new Mesh(new CylinderGeometry(0.13, 0.15, 1.3, 10), markerMat);
+    bollard.position.copy(pos);
+    bollard.castShadow = true;
+    group.add(bollard);
+  }
   return group;
 }
 
@@ -435,22 +572,33 @@ function patchSection(track: Track, patch: Patch, i: number): CrossSection | nul
 
 function buildPosts(track: Track, theme: Theme): InstancedMesh {
   const every = 3;
-  const places = Array.from({ length: Math.ceil(track.samples.length / every) }, (_, i) => i * every).filter((index) => !track.isSuspended(index));
+  const positions: Vector3[] = [];
+  for (let index = 0; index < track.samples.length; index += every) {
+    if (track.isSuspended(index)) continue;
+    const { barrier } = track.sample(index);
+    for (const side of [-1, 1]) {
+      const p = edge(track, index, side * (barrier + 0.14), 0.4);
+      if (!track.insideShortcut(p.x, p.z, -0.1)) positions.push(p);
+    }
+  }
+  for (const { samples } of track.shortcuts) {
+    for (let i = 1; i < samples.length - 1; i += every) {
+      const s = samples[i];
+      for (const side of [-1, 1]) {
+        const p = s.position.clone().addScaledVector(s.right, side * (s.barrier + 0.14)).setY(s.position.y + 0.4);
+        if (!track.insideMain(p.x, p.z, -0.1)) positions.push(p);
+      }
+    }
+  }
   const posts = new InstancedMesh(
     new CylinderGeometry(0.085, 0.095, 1, 10),
     theme.railKind === 'wood'
       ? new MeshStandardMaterial({ color: 0x6b5238, roughness: 0.95 })
       : new MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.45, metalness: 0.7 }),
-    places.length * 2,
+    positions.length,
   );
   const matrix = new Matrix4();
-  places.forEach((index, i) => {
-    for (const side of [0, 1]) {
-      const { barrier } = track.sample(index);
-      const p = edge(track, index, (side ? 1 : -1) * (barrier + 0.14), 0.4);
-      posts.setMatrixAt(i * 2 + side, matrix.setPosition(p));
-    }
-  });
+  positions.forEach((p, i) => posts.setMatrixAt(i, matrix.setPosition(p)));
   posts.castShadow = true;
   return posts;
 }

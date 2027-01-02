@@ -24,6 +24,10 @@ export interface Theme {
   curb: [number, number];
   rail: [number, number];
   railKind: 'metal' | 'wood';
+  /** Terangnya bintang di langit malam (0..1). */
+  stars?: number;
+  /** Apakah lampu depan kendaraan menyala pada suasana ini. */
+  headlights?: boolean;
 }
 
 export const THEMES = {

@@ -58,6 +58,20 @@ export class FollowCamera {
     this.showcase(target, this.followYaw, SHOWCASE_SIDE * Math.cos(this.idle * 0.3));
   }
 
+  /** Menyorot panggung podium tiga besar dari depan sambil berayun lembut. */
+  podium(stageCenter: Vector3, heading: number, dt: number): void {
+    this.idle += dt;
+    const { camera } = this;
+    const yaw = heading + Math.sin(this.idle * 0.38) * 0.28;
+    const distance = 13.8;
+    camera.position.set(stageCenter.x + Math.sin(yaw) * distance, stageCenter.y + 4.2, stageCenter.z + Math.cos(yaw) * distance);
+    camera.lookAt(stageCenter.x, stageCenter.y + 1.85, stageCenter.z);
+    camera.fov = 42;
+    const shift = this.width > 900 ? -this.width * 0.19 : 0;
+    camera.setViewOffset(this.width, this.height, shift, 0, this.width, this.height);
+    camera.updateProjectionMatrix();
+  }
+
   private followHeading(heading: number, rate: number, dt: number): void {
     const turn = Math.atan2(Math.sin(heading - this.followYaw), Math.cos(heading - this.followYaw));
     this.followYaw += turn * (1 - Math.exp(-rate * dt));

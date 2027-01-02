@@ -1,12 +1,14 @@
 import {
   AdditiveBlending,
-  CanvasTexture,
   Color,
+  DataTexture,
   InstancedMesh,
+  LinearFilter,
   Matrix4,
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  RGBAFormat,
   Vector3,
   Group,
   type BufferGeometry,
@@ -64,6 +66,8 @@ export class SceneryKit {
     this.random = seededRandom(7);
     for (const s of track.samples) {
       this.center.add(s.position);
+    }
+    for (const s of track.allSamples) {
       const key = `${Math.floor(s.position.x / BUCKET)},${Math.floor(s.position.z / BUCKET)}`;
       const bucket = this.buckets.get(key);
       if (bucket) bucket.push(s);
@@ -229,16 +233,27 @@ export class SceneryKit {
   }
 }
 
+let sharedGlowMap: DataTexture | undefined;
+
 /** Bahan cahaya lembut yang menambah terang apa pun di belakangnya. */
 export function glowMaterial(color: number, opacity: number): MeshBasicMaterial {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const c = canvas.getContext('2d')!;
-  const gradient = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gradient.addColorStop(0, '#fff');
-  gradient.addColorStop(0.35, 'rgb(255 255 255 / 0.4)');
-  gradient.addColorStop(1, 'rgb(255 255 255 / 0)');
-  c.fillStyle = gradient;
-  c.fillRect(0, 0, 128, 128);
-  return new MeshBasicMaterial({ map: new CanvasTexture(canvas), color, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false });
+  if (!sharedGlowMap) {
+    const size = 64;
+    const data = new Uint8Array(size * size * 4);
+    const half = (size - 1) / 2;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const r = Math.min(1, Math.hypot(x - half, y - half) / half);
+        const alpha = (1 - r) ** 2.2;
+        const i = (y * size + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = 255;
+        data[i + 3] = Math.round(alpha * 255);
+      }
+    }
+    sharedGlowMap = new DataTexture(data, size, size, RGBAFormat);
+    sharedGlowMap.magFilter = LinearFilter;
+    sharedGlowMap.minFilter = LinearFilter;
+    sharedGlowMap.needsUpdate = true;
+  }
+  return new MeshBasicMaterial({ map: sharedGlowMap, color, opacity, transparent: true, blending: AdditiveBlending, depthWrite: false });
 }

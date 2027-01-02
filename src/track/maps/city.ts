@@ -10,6 +10,8 @@ export const cityTrack: TrackDefinition = {
   laps: 2,
   road: 'asphalt',
   offRoad: 'sidewalk',
+  // Gang sempit berkerikil memotong sudut blok gedung: cepat bila rapi, menghukum bila menyerempet dinding.
+  shortcuts: [{ from: 292, to: 418, via: [[138, 114], [158, 94]], halfWidth: 3.4, surface: 'gravel' }],
   points: roundedPath([
     [0, 0, 0],
     [0, 165, 18],

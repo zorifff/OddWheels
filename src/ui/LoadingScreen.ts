@@ -1,5 +1,6 @@
 import { text } from '../i18n';
 import { THEMES } from '../track/themes';
+import { adaptTheme, DEFAULT_TIME, type TimeOfDay } from '../track/timeOfDay';
 import type { TrackDefinition } from '../track/Track';
 import { trackOf } from '../track/trackOf';
 import { css, formatDistance } from './format';
@@ -14,9 +15,9 @@ const $ = (id: string) => document.getElementById(id)!;
 export class LoadingScreen {
   private root = $('loading');
 
-  show(definition: TrackDefinition): void {
+  show(definition: TrackDefinition, time: TimeOfDay = DEFAULT_TIME): void {
     const track = trackOf(definition);
-    const { zenith, sky, ground } = THEMES[definition.theme];
+    const { zenith, sky, ground } = adaptTheme(THEMES[definition.theme], time);
     this.root.style.backgroundImage = `linear-gradient(${[zenith, sky, ground].map(css).join(', ')})`;
     const path = routeShape(track.samples.map(({ position }) => position));
     for (const line of this.root.querySelectorAll('path')) line.setAttribute('d', path);

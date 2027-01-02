@@ -145,6 +145,11 @@ export class Soundscape {
     this.preview = PREVIEW_TIME;
   }
 
+  /** Musik kemenangan saat naik ke panggung podium kejuaraan. */
+  celebrate(): void {
+    if (this.mixer) jingles.win(this.mixer);
+  }
+
   private buildAmbience(): void {
     if (!this.mixer || !this.theme) return;
     this.ambience?.stop();

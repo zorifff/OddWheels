@@ -11,13 +11,16 @@
     <canvas id="game"></canvas>
 
     <div id="race-info" class="hud">
-      <div class="place"><span id="position">6</span><span id="total">/6</span></div>
+      <div id="place-box" class="place"><span id="position">6</span><span id="total">/6</span></div>
+      <div id="mode-badge" hidden></div>
       <div id="map"></div>
       <div id="lap"></div>
       <div id="left"></div>
       <div id="time">0:00.000</div>
+      <div id="split-info" hidden></div>
       <ol id="standings"></ol>
     </div>
+    <div id="split-toast" class="hud" hidden></div>
     <svg id="minimap" class="hud" aria-hidden="true"></svg>
     <div id="speed-info" class="hud">
       <div id="slipstream"><span data-text="hud.slipstream"></span><i></i></div>
@@ -46,6 +49,12 @@
       <div class="panel">
         <h1>Odd Wheels</h1>
         <button id="play" data-focus data-text="common.play"></button>
+        <fieldset id="mode-choice" class="field choice compact">
+          <legend data-text="home.mode"></legend>
+          <label><input type="radio" name="game-mode" value="race" checked /><span data-text="home.quickRace"></span></label>
+          <label><input type="radio" name="game-mode" value="cup" /><span data-text="home.cup"></span></label>
+          <label><input type="radio" name="game-mode" value="timeTrial" /><span data-text="home.timeTrial"></span></label>
+        </fieldset>
         <button id="open-garage" class="secondary split"><span data-text="common.vehicle"></span><span id="home-skin"></span></button>
         <div class="picker">
           <button id="map-choice" class="secondary split" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="map-list" aria-labelledby="map-label map-name">
@@ -54,6 +63,13 @@
           <div id="map-list" role="listbox" aria-labelledby="map-label" hidden></div>
         </div>
         <p id="map-info" class="note"></p>
+        <fieldset id="time-choice" class="field choice compact">
+          <legend data-text="home.time"></legend>
+          <label><input type="radio" name="time-of-day" value="bawaan" checked /><span data-text="home.timeDefault"></span></label>
+          <label><input type="radio" name="time-of-day" value="siang" /><span data-text="home.timeDay"></span></label>
+          <label><input type="radio" name="time-of-day" value="senja" /><span data-text="home.timeDusk"></span></label>
+          <label><input type="radio" name="time-of-day" value="malam" /><span data-text="home.timeNight"></span></label>
+        </fieldset>
         <button id="open-settings" class="secondary" data-text="common.settings"></button>
       </div>
     </section>
@@ -139,13 +155,33 @@
           <div id="results-time"></div>
           <p id="results-record"></p>
         </div>
-        <table>
+        <table id="results-table">
           <tbody id="results-rows"></tbody>
         </table>
+        <div id="cup-box" hidden>
+          <h3 data-text="results.cupStandings"></h3>
+          <table>
+            <tbody id="cup-rows"></tbody>
+          </table>
+        </div>
         <div class="buttons">
           <button id="again" data-focus data-text="results.again"></button>
           <button id="same-map" class="secondary" data-text="results.sameMap"></button>
           <button id="results-home" class="secondary" data-text="common.menu"></button>
+        </div>
+      </div>
+    </section>
+
+    <section id="podium" class="overlay side" data-for="podium" hidden>
+      <div class="panel">
+        <h2 id="podium-title"></h2>
+        <p id="podium-subtitle" data-text="results.finalStandings"></p>
+        <table>
+          <tbody id="podium-rows"></tbody>
+        </table>
+        <div class="buttons">
+          <button id="podium-again" data-focus data-text="results.newCup"></button>
+          <button id="podium-home" class="secondary" data-text="common.menu"></button>
         </div>
       </div>
     </section>

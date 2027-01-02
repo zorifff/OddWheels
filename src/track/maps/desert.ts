@@ -14,6 +14,8 @@ export const desertTrack: TrackDefinition = {
   laps: 1,
   road: 'sandRoad',
   offRoad: 'sand',
+  // Celah ngarai berkerikil sempit yang memotong tikungan siku selatan selepas lurusan 3 km.
+  shortcuts: [{ from: 5035, to: 5265, via: [[-296, -1498], [-258, -1458]], halfWidth: 3.6, surface: 'gravel' }],
   patches: [
     // Sektor awal sebelum lurusan 3 km: hamparan kerikil besar di antara jalur lurus.
     { surface: 'pebbles', at: 185, length: 42, lateral: -3.4, width: 6.8 },

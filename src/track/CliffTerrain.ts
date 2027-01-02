@@ -51,6 +51,8 @@ export class CliffTerrain implements Ground {
   private x0: number;
   private z0: number;
   private road: TrackSample[];
+  private mainCount: number;
+  private shortcutRanges: [start: number, end: number][];
   /** Empat angka per titik jalan: x, y, z, dan nomor sampelnya. Larik datar, karena dibaca puluhan juta kali. */
   private anchors: Float64Array;
   private farAnchors: Float64Array;
@@ -78,9 +80,27 @@ export class CliffTerrain implements Ground {
     this.x0 = (minX + maxX) / 2 - (this.cols * CHUNK_SIZE) / 2;
     this.z0 = (minZ + maxZ) / 2 - (this.rows * CHUNK_SIZE) / 2;
     // Di bawah jembatan tanahnya bebas, jadi jembatan tidak ikut menarik tanah ke atas.
-    this.road = track.samples;
-    this.anchors = Float64Array.from(this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => (index % 4 || onBridge ? [] : [x, y, z, index])));
-    this.farAnchors = Float64Array.from(this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => (index % 16 || onBridge ? [] : [x, y, z, index])));
+    this.mainCount = track.samples.length;
+    this.shortcutRanges = [];
+    const combined = [...track.samples];
+    for (const sc of track.shortcuts) {
+      const start = combined.length;
+      combined.push(...sc.samples);
+      this.shortcutRanges.push([start, combined.length - 1]);
+    }
+    this.road = combined;
+    const inShortcutBody = (index: number) =>
+      this.shortcutRanges.some(([start, end]) => index >= start + 4 && index <= end - 4);
+    this.anchors = Float64Array.from(
+      this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => {
+        if (onBridge || index % 4 !== 0) return [];
+        if (index >= this.mainCount && !inShortcutBody(index)) return [];
+        return [x, y, z, index];
+      }),
+    );
+    this.farAnchors = Float64Array.from(
+      this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => (index >= this.mainCount || index % 16 || onBridge ? [] : [x, y, z, index])),
+    );
 
     for (let row = 0; row < this.rows; row++) {
       for (let column = 0; column < this.cols; column++) {
@@ -122,17 +142,18 @@ export class CliffTerrain implements Ground {
 
   /** Tinggi tanah yang sebenarnya, sebelum dibulatkan ke petak. */
   private shape(x: number, z: number, anchors: Float64Array): number {
-    let nearest = Infinity;
-    let closest = 0;
+    let nearestMain = Infinity;
+    let closestMain = 0;
     let weights = 0;
     let roadHeight = 0;
     for (let i = 0; i < anchors.length; i += 4) {
       const dx = anchors[i] - x;
       const dz = anchors[i + 2] - z;
       const squared = dx * dx + dz * dz;
-      if (squared < nearest) {
-        nearest = squared;
-        closest = anchors[i + 3];
+      const idx = anchors[i + 3];
+      if (idx < this.mainCount && squared < nearestMain) {
+        nearestMain = squared;
+        closestMain = idx;
       }
       // Rata-rata tinggi jalan, dengan bobot terbesar pada jalan yang terdekat.
       const far = squared + 40;
@@ -141,7 +162,7 @@ export class CliffTerrain implements Ground {
       roadHeight += weight * anchors[i + 1];
     }
     const base = roadHeight / weights - SINK;
-    const clearance = this.clearance(x, z, closest);
+    const clearance = this.clearance(x, z, closestMain);
 
     const wobble = (fbm(x / 13 + 60, z / 13 + 60, 3) - 0.5) * 9 * MathUtils.smoothstep(clearance, 3, 12);
     const wild = this.land(x, z, clearance);
@@ -161,17 +182,27 @@ export class CliffTerrain implements Ground {
   }
 
   /** Jarak ke pagar, dihitung ke garis di antara sampel supaya tepi jurangnya tidak bergerigi. */
-  private clearance(x: number, z: number, index: number): number {
-    const n = this.road.length;
+  private clearance(x: number, z: number, mainIndex: number): number {
+    const n = this.mainCount;
     let best = Infinity;
-    for (let k = -4; k < 4; k++) {
-      const { position: a, barrier, onBridge } = this.road[(index + k + n) % n];
+    for (let k = -6; k <= 6; k++) {
+      const { position: a, barrier, onBridge } = this.road[(mainIndex + k + n) % n];
       if (onBridge) continue;
-      const b = this.road[(index + k + 1 + n) % n].position;
+      const b = this.road[(mainIndex + k + 1 + n) % n].position;
       const dx = b.x - a.x;
       const dz = b.z - a.z;
-      const t = MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1);
+      const t = MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
       best = Math.min(best, Math.sqrt((a.x + dx * t - x) ** 2 + (a.z + dz * t - z) ** 2) - barrier);
+    }
+    for (const [start, end] of this.shortcutRanges) {
+      for (let i = start; i < end; i++) {
+        const { position: a, barrier } = this.road[i];
+        const b = this.road[i + 1].position;
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const t = MathUtils.clamp(((x - a.x) * dx + (z - a.z) * dz) / Math.max(1e-6, dx * dx + dz * dz), 0, 1);
+        best = Math.min(best, Math.sqrt((a.x + dx * t - x) ** 2 + (a.z + dz * t - z) ** 2) - barrier);
+      }
     }
     return best;
   }

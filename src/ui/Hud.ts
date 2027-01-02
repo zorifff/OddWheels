@@ -1,4 +1,6 @@
+import type { GameMode } from '../core/Game';
 import { text } from '../i18n';
+import type { SplitUpdate } from '../race/ghost';
 import type { Race } from '../race/Race';
 import type { Racer } from '../race/Racer';
 import { surfaceName } from '../vehicle/config';
@@ -21,18 +23,63 @@ export class Hud {
   private surface = $('surface');
   private slipstream = $('slipstream');
   private slipstreamBar = this.slipstream.querySelector<HTMLElement>('i')!;
+  private placeBox = $('place-box');
+  private modeBadge = $('mode-badge');
   private position = $('position');
   private total = $('total');
   private map = $('map');
   private lap = $('lap');
   private left = $('left');
   private time = $('time');
+  private splitInfo = $('split-info');
+  private splitToast = $('split-toast');
   private standings = $('standings');
   private message = $('message');
   private title = $('title');
   private warning = $('warning');
   private miniMap = new MiniMap();
   private shownOrder = '';
+  private mode: GameMode = 'race';
+  private cupRound = 1;
+  private cupTotal = 6;
+  private splitTimer = 0;
+
+  setContext(mode: GameMode, cupRound = 1, cupTotal = 6): void {
+    this.mode = mode;
+    this.cupRound = cupRound;
+    this.cupTotal = cupTotal;
+  }
+
+  /** Menampilkan selisih waktu sektor terhadap bayangan rekor (hijau bila unggul, merah bila tertinggal). */
+  showSplit(split: SplitUpdate): void {
+    const label = split.sector >= 4 ? text.hud.finish : text.hud.sector(split.sector);
+    let summary: string;
+    let state: 'ahead' | 'behind' | 'neutral' = 'neutral';
+    if (split.delta === null) {
+      summary = `${label} • ${formatTime(split.time)}`;
+    } else {
+      const sign = split.delta <= 0 ? '-' : '+';
+      const seconds = Math.abs(split.delta).toFixed(2);
+      summary = `${label} • ${text.hud.splitDiff(sign, seconds)}`;
+      state = split.delta <= 0 ? 'ahead' : 'behind';
+    }
+    for (const el of [this.splitInfo, this.splitToast]) {
+      el.textContent = summary;
+      el.classList.toggle('ahead', state === 'ahead');
+      el.classList.toggle('behind', state === 'behind');
+      el.hidden = false;
+    }
+    window.clearTimeout(this.splitTimer);
+    this.splitTimer = window.setTimeout(() => {
+      this.splitToast.hidden = true;
+    }, 4000);
+  }
+
+  clearSplit(): void {
+    window.clearTimeout(this.splitTimer);
+    this.splitInfo.hidden = true;
+    this.splitToast.hidden = true;
+  }
 
   update(race: Race, player: Racer): void {
     this.miniMap.update(race);
@@ -44,9 +91,25 @@ export class Hud {
     this.slipstream.classList.toggle('on', pull > 0.08);
     this.slipstreamBar.style.transform = `scaleX(${pull.toFixed(2)})`;
 
+    const solo = this.mode === 'timeTrial';
+    this.placeBox.hidden = solo;
+    this.standings.hidden = solo;
+    if (solo) {
+      this.modeBadge.hidden = false;
+      setText(this.modeBadge, text.hud.timeTrial);
+    } else if (this.mode === 'cup') {
+      this.modeBadge.hidden = false;
+      setText(this.modeBadge, text.hud.cupRound(this.cupRound, this.cupTotal));
+    } else {
+      this.modeBadge.hidden = true;
+    }
+
     const order = race.standings();
-    setText(this.position, String(order.indexOf(player) + 1));
-    setText(this.total, `/${order.length}`);
+    if (!solo) {
+      setText(this.position, String(order.indexOf(player) + 1));
+      setText(this.total, `/${order.length}`);
+    }
+
     const { id, laps } = race.track.definition;
     const mapName = text.maps[id];
     setText(this.map, mapName);
@@ -56,20 +119,21 @@ export class Hud {
     setText(this.left, text.hud.left(formatDistance(left)));
     setText(this.time, formatTime(player.finishTime ?? race.time));
 
-    const names = order.map(racerName).join('|');
-    if (names !== this.shownOrder) {
-      this.shownOrder = names;
-      this.standings.replaceChildren(
-        ...order.map((racer) => {
-          const item = document.createElement('li');
-          // Warnanya sama dengan penanda di peta kecil.
-          const dot = document.createElement('i');
-          if (racer !== player) dot.style.background = findSkin(racer.id).color;
-          item.append(dot, racerName(racer));
-          item.classList.toggle('me', racer === player);
-          return item;
-        }),
-      );
+    if (!solo) {
+      const names = order.map(racerName).join('|');
+      if (names !== this.shownOrder) {
+        this.shownOrder = names;
+        this.standings.replaceChildren(
+          ...order.map((racer) => {
+            const item = document.createElement('li');
+            const dot = document.createElement('i');
+            if (racer !== player) dot.style.background = findSkin(racer.id).color;
+            item.append(dot, racerName(racer));
+            item.classList.toggle('me', racer === player);
+            return item;
+          }),
+        );
+      }
     }
 
     setText(this.message, this.messageFor(race, player));

@@ -10,6 +10,8 @@ export const beachTrack: TrackDefinition = {
   laps: 1,
   road: 'asphalt',
   offRoad: 'sand',
+  // Jembatan papan pantai sempit memotong lekukan bukit pasir di daratan.
+  shortcuts: [{ from: 835, to: 1095, via: [[316, 195], [314, 130]], halfWidth: 3.5, surface: 'wood' }],
   patches: [
     { surface: 'wetSand', at: 130, length: 44, lateral: -4, width: 7 },
     { surface: 'wetSand', at: 250, length: 50, lateral: 4, width: 7 },

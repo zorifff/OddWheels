@@ -47,12 +47,18 @@ export class MiniMap {
     this.fit = fitRoute(line, WIDTH, HEIGHT, MARGIN);
     const d = routePath(line, this.fit, POINTS);
 
+    const shortcutPaths = track.shortcuts.flatMap((sc) => {
+      const pts = sc.samples.map(({ position }) => this.fit.place(position));
+      const scD = `M${pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}`;
+      return [shape('path', { d: scD, class: 'shortcut-edge' }), shape('path', { d: scD, class: 'shortcut' })];
+    });
     // Garis start melintang di jalan.
     const [x, y] = this.fit.place(line[0]);
     const [acrossX, acrossY] = this.fit.turn(track.samples[0].right);
     const ends = { x1: x - acrossX * 8, y1: y - acrossY * 8, x2: x + acrossX * 8, y2: y + acrossY * 8 };
     const start = Object.fromEntries(Object.entries(ends).map(([name, value]) => [name, value.toFixed(1)]));
     this.road.replaceChildren(
+      ...shortcutPaths,
       shape('path', { d, class: 'edge' }),
       shape('path', { d, class: 'road' }),
       shape('line', { ...start, class: 'start-edge' }),

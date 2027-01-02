@@ -10,6 +10,8 @@ export const swampTrack: TrackDefinition = {
   laps: 1,
   road: 'dirt',
   offRoad: 'bog',
+  // Papan kayu tua super sempit yang memotong tikungan sekaligus menghindari kubangan lumpur besar di meter 915.
+  shortcuts: [{ from: 730, to: 948, via: [[206, 336], [248, 280]], halfWidth: 3.3, surface: 'wood' }],
   patches: [
     { surface: 'mud', at: 110, length: 40, lateral: -3.5, width: 7 },
     { surface: 'mud', at: 262, length: 34, lateral: 3.5, width: 7 },

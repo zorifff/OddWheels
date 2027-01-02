@@ -1,4 +1,4 @@
-export type Screen = 'home' | 'garage' | 'settings' | 'loading' | 'playing' | 'paused' | 'results';
+export type Screen = 'home' | 'garage' | 'settings' | 'loading' | 'playing' | 'paused' | 'results' | 'podium';
 
 /**
  * Mengatur layar mana yang tampil. Setiap layar adalah <section data-for="nama"> di index.html,

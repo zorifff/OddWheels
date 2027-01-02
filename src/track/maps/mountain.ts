@@ -10,6 +10,8 @@ export const mountainTrack: TrackDefinition = {
   laps: 1,
   road: 'asphalt',
   offRoad: 'snow',
+  // Jalur tebing salju berkerikil sempit yang memotong tikungan pembuka sebelum rangkaian tusuk konde.
+  shortcuts: [{ from: 285, to: 585, via: [[58, 382], [136, 446]], halfWidth: 3.6, surface: 'gravel' }],
   patches: [
     { surface: 'ice', at: 190, length: 50, lateral: 3, width: 7 },
     { surface: 'ice', at: 430, length: 40, lateral: -3, width: 7 },

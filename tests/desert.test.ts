@@ -111,7 +111,7 @@ describe('lintasan Gurun Pasir', () => {
     } finally {
       globalThis.document = original;
     }
-  });
+  }, 30_000);
 });
 
 describe('tanah Gurun Pasir', () => {

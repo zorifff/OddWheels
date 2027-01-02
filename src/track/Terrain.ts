@@ -42,18 +42,20 @@ export class Terrain implements Ground {
     this.heights = new Float32Array(this.size ** 2);
     this.clearances = new Float32Array(this.size ** 2);
 
-    const samples = track.samples.filter((_, i) => i % 4 === 0);
+    const samples = [
+      ...track.samples.filter((_, i) => i % 4 === 0),
+      ...track.shortcuts.flatMap((sc) => sc.samples.filter((_, i) => i % 2 === 0)),
+    ];
     const { hills } = theme;
     for (let row = 0; row < this.size; row++) {
       for (let column = 0; column < this.size; column++) {
         const x = this.x0 + column * CELL;
         const z = this.z0 + row * CELL;
-        let nearest = Infinity;
-        for (const { position } of samples) {
-          const squared = (position.x - x) ** 2 + (position.z - z) ** 2;
-          if (squared < nearest) nearest = squared;
+        let clearance = Infinity;
+        for (const { position, barrier } of samples) {
+          const dist = Math.hypot(position.x - x, position.z - z) - barrier;
+          if (dist < clearance) clearance = dist;
         }
-        const clearance = Math.sqrt(nearest) - samples[0].barrier;
         const edge = Math.min(row, column, this.size - 1 - row, this.size - 1 - column) / 12;
         let bump = fbm(x / hills.scale + 80, z / hills.scale + 80, 4);
         // Punggung tajam seperti bukit pasir yang ditiup angin.

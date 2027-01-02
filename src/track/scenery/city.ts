@@ -130,8 +130,10 @@ export function cityScenery(kit: SceneryKit): void {
   for (let i = 0; i < kit.track.samples.length; i += every) {
     const s = kit.track.samples[i];
     const side = (i / every) % 2 ? 1 : -1;
+    const position = s.position.clone().addScaledVector(s.right, side * (s.barrier + 0.7));
+    if (kit.clearance(position.x, position.z) < 0.3) continue;
     lamps.push({
-      position: s.position.clone().addScaledVector(s.right, side * (s.barrier + 0.7)),
+      position,
       scale: 1,
       spin: Math.atan2(-side * s.right.x, -side * s.right.z),
     });

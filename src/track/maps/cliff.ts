@@ -14,6 +14,8 @@ export const cliffTrack: TrackDefinition = {
   // Aspalnya habis di kaki tanjakan, dan baru kembali setelah jembatan.
   stretches: [{ from: 330, to: 1092, surface: 'gravel' }],
   bridges: [{ from: 1092, to: 1342, halfWidth: 4.8, suspended: true }],
+  // Jalan tanah hutan sempit yang memotong kelokan lembah bawah menjelang akhir turunan.
+  shortcuts: [{ from: 2680, to: 2885, via: [[-405, -108], [-348, -112]], halfWidth: 3.5, surface: 'dirt' }],
   points: withHeights(
     // Kanan pemain di garis start adalah x negatif, jadi rute ini berputar ke kanan.
     roundedPath([
