@@ -52,7 +52,15 @@ export function sprayFor(surface: SurfaceName, theme: Theme): Spray {
           { grain: 'clod', color: 0x54402a, rate: 41, size: 0.149, lift: 3.5 },
         ],
       };
-    // Pasir mengikuti warna map: krem di pantai, merah di gurun.
+    // Pasir mengikuti warna map: krem di pantai, keemasan di gurun.
+    case 'sandRoad':
+      return {
+        dust: { color: lighter(theme.shoulder, 0.1), rate: 58, size: 0.95 },
+        bits: [
+          { grain: 'drop', color: lighter(theme.ground, 0.18), rate: 95, size: 0.09, lift: 3.8 },
+          { grain: 'drop', color: new Color(theme.ground).multiplyScalar(0.6).getHex(), rate: 75, size: 0.085, lift: 3.2 },
+        ],
+      };
     case 'sand':
       return {
         dust: { color: lighter(theme.shoulder, 0.08), rate: 80, size: 1.1 },
@@ -67,6 +75,14 @@ export function sprayFor(surface: SurfaceName, theme: Theme): Spray {
         bits: [
           { grain: 'drop', color: lighter(theme.ground, 0.12), rate: 150, size: 0.11, lift: 5.6 },
           { grain: 'clod', color: new Color(theme.ground).multiplyScalar(0.6).getHex(), rate: 90, size: 0.12, lift: 4.6 },
+        ],
+      };
+    case 'pebbles':
+      return {
+        dust: { color: lighter(theme.shoulder, 0.06), rate: 74, size: 1.05 },
+        bits: [
+          { grain: 'clod', color: 0x7d654d, rate: 125, size: 0.16, lift: 5.5 },
+          { grain: 'clod', color: 0xb59b7c, rate: 85, size: 0.12, lift: 6.4 },
         ],
       };
     case 'wetSand':

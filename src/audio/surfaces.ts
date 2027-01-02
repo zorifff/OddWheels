@@ -23,6 +23,7 @@ export const SURFACE_SOUNDS: Record<SurfaceName, SurfaceSound> = {
   wood: { mix: { hum: 0.35, planks: 1.1 }, footing: 'wood', enter: 'thunk' },
   dirt: { mix: { hum: 0.55, gravel: 0.5 }, footing: 'soft' },
   gravel: { mix: { hum: 0.4, hiss: 0.12, gravel: 1.05 }, footing: 'soft' },
+  sandRoad: { mix: { hum: 0.38, gravel: 0.72, swish: 0.28 }, footing: 'soft' },
   grass: { mix: { hum: 0.45, swish: 0.85 }, footing: 'soft', enter: 'bump' },
   sidewalk: { mix: { hum: 0.4, hiss: 0.2, planks: 0.4 }, footing: 'hard', enter: 'bump', grippy: true },
   sand: { mix: { hum: 0.35, gravel: 0.95 }, footing: 'soft', enter: 'bump' },
@@ -30,6 +31,7 @@ export const SURFACE_SOUNDS: Record<SurfaceName, SurfaceSound> = {
   snow: { mix: { hum: 0.35, gravel: 0.75, swish: 0.25 }, footing: 'soft', enter: 'bump' },
   wetSand: { mix: { hum: 0.4, gravel: 0.5, squelch: 0.35 }, footing: 'soft', enter: 'splash' },
   drift: { mix: { hum: 0.45, gravel: 1.15 }, footing: 'soft', enter: 'bump' },
+  pebbles: { mix: { hum: 0.68, gravel: 1.35, planks: 0.48 }, footing: 'hard', enter: 'bump' },
   mud: { mix: { hum: 0.45, squelch: 1.1 }, footing: 'soft', enter: 'splash' },
   ice: { mix: { hum: 0.12, hiss: 0.4 }, footing: 'hard' },
 };

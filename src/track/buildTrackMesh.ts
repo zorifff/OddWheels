@@ -13,6 +13,7 @@ import {
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
+  Quaternion,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -21,12 +22,14 @@ import {
 import { redrawable } from '../core/worldText';
 import { text } from '../i18n';
 import { noise } from '../core/noise';
+import { seededRandom } from '../core/random';
 import { tube } from '../core/smooth';
 import { groundTexture, type GroundKind } from '../core/textures';
 import type { SurfaceName } from '../vehicle/config';
 import type { BridgeSway } from './BridgeSway';
 import { groundMaterial } from './groundMaterial';
 import { RibbonBatch, type RibbonPoint } from './RibbonBatch';
+import { rock } from './scenery/rocks';
 import { buildSuspensionBridge } from './suspensionBridge';
 import { THEMES, type Theme } from './themes';
 import type { Patch, Track } from './Track';
@@ -35,6 +38,7 @@ import type { Patch, Track } from './Track';
 const PATCHES: Partial<Record<SurfaceName, { color: number; kind: GroundKind; roughness: number; bump: number; lift: number; alpha: number }>> = {
   wetSand: { color: 0x9a7443, kind: 'sand', roughness: 0.38, bump: 0.8, lift: 0.05, alpha: 1 },
   drift: { color: 0xc06f36, kind: 'sand', roughness: 1, bump: 1, lift: 0.2, alpha: 1 },
+  pebbles: { color: 0x8e7257, kind: 'gravel', roughness: 0.94, bump: 1.25, lift: 0.065, alpha: 0.96 },
   mud: { color: 0x35251a, kind: 'soil', roughness: 0.24, bump: 1.1, lift: 0.05, alpha: 0.97 },
   ice: { color: 0xa9d8ee, kind: 'snow', roughness: 0.07, bump: 0.25, lift: 0.035, alpha: 0.88 },
 };
@@ -110,8 +114,9 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
   const roadKind = groundTexture(theme.roadKind);
   const patchKinds = [...new Set((definition.patches ?? []).map((patch) => patch.surface))];
 
+  const sandyRoad = theme.roadKind === 'sand';
   const materials = {
-    road: texturedMaterial(theme.roadKind, 0.55, { roughness: theme.roadKind === 'soil' ? 1 : 0.86 }),
+    road: texturedMaterial(theme.roadKind, sandyRoad ? 0.85 : 0.55, { roughness: theme.roadKind === 'soil' || sandyRoad ? 0.96 : 0.86 }),
     shoulder: groundMaterial(theme.groundKind),
     wood: texturedMaterial('wood', 0.8, { roughness: 0.85 }),
     hanging: sway?.apply(texturedMaterial('wood', 0.8, { roughness: 0.85 })),
@@ -144,9 +149,20 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
   const lineColor = color(theme.line);
   const curbs = theme.curb.map(color);
 
-  /** Aspal: gelap di dua jalur ban, pudar berdebu di tepinya. */
+  /** Aspal atau jalan pasir: padat dan lebih gelap di dua jalur ban, berdebu atau bergunduk halus di tepinya. */
   const roadSection = (i: number): CrossSection => {
     const { halfWidth: half, position } = track.sample(i);
+    if (sandyRoad) {
+      const ripple = 0.91 + noise(position.x / 11 + 50, position.z / 11 + 50) * 0.18;
+      const base = roadColor.clone().multiplyScalar(ripple);
+      const rut = base.clone().multiplyScalar(0.84);
+      const crest = base.clone().lerp(shoulderColor, 0.48).multiplyScalar(1.05);
+      const cells: [number, number, Color][] = [
+        [-1, 0.015, verge], [-0.9, 0.055, crest], [-0.64, -0.02, rut], [-0.36, -0.02, rut], [-0.1, 0.03, crest],
+        [0.1, 0.03, crest], [0.36, -0.02, rut], [0.64, -0.02, rut], [0.9, 0.055, crest], [1, 0.015, verge],
+      ];
+      return cells.map(([t, lift, tint]) => [t * half, lift, tint]);
+    }
     const patchy = 0.93 + noise(position.x / 9 + 90, position.z / 9 + 90) * 0.14;
     const base = roadColor.clone().multiplyScalar(patchy);
     const worn = base.clone().multiplyScalar(0.84);
@@ -224,8 +240,8 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
         for (const side of [-1, 1]) {
           shoulder.bridge(sectionPoints(i, shoulderSection(i, side)), sectionPoints(i + 1, shoulderSection(i + 1, side)));
         }
-        // Jalan kerikil tidak punya garis maupun curb.
-        const painted = cover <= 0.3;
+        // Jalan kerikil dan jalan pasir murni tidak punya garis cat maupun curb aspal.
+        const painted = cover <= 0.3 && !sandyRoad;
         if (painted && Math.abs(s.curvature) > 1 / CURB_RADIUS) {
           band(road, (half) => [-half - 0.5, -half + 0.4], [0.07, 0.02], curbs[i % 2]);
           band(road, (half) => [half - 0.4, half + 0.5], [0.02, 0.07], curbs[i % 2]);
@@ -270,8 +286,90 @@ export function buildTrackMesh(track: Track, sway?: BridgeSway): Group {
   }
 
   if (sway) for (const bridge of definition.bridges ?? []) if (bridge.suspended) group.add(buildSuspensionBridge(track, bridge, sway));
-  group.add(buildPosts(track, theme), ...buildCornerSigns(track), buildStartGate(track));
+  group.add(...buildPebbleClusters(track), buildPosts(track, theme), ...buildCornerSigns(track), buildStartGate(track));
   return group;
+}
+
+/** Batu dan kerikil besar 3D yang tertanam menonjol di area jalan berkerikil besar. */
+function buildPebbleClusters(track: Track): InstancedMesh[] {
+  const patches = (track.definition.patches ?? []).filter(({ surface }) => surface === 'pebbles');
+  if (patches.length === 0) return [];
+
+  const shapes = [
+    rock(0x9b8066, 11, { squash: 0.54, detail: 2 }),
+    rock(0x7d654e, 17, { squash: 0.48, detail: 2 }),
+    rock(0xb29577, 23, { squash: 0.6, detail: 2 }),
+  ];
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  const random = seededRandom(41);
+  const cellSize = 240;
+  const buckets = new Map<string, Matrix4[]>();
+  const rotation = new Quaternion();
+  const scale = new Vector3();
+  const position = new Vector3();
+  const right = new Vector3();
+
+  let count = 0;
+  for (const patch of patches) {
+    const step = 1.45;
+    for (let along = -patch.length * 0.44; along <= patch.length * 0.44; along += step) {
+      const distance = (patch.at + along + track.length) % track.length;
+      const halfSpan = track.patchHalfWidth(patch, distance) - 0.38;
+      if (halfSpan <= 0.25) continue;
+
+      const exact = distance / track.spacing;
+      const idx = Math.floor(exact);
+      const frac = exact - idx;
+      const a = track.sample(idx);
+      const b = track.sample(idx + 1);
+      const halfRoad = MathUtils.lerp(a.halfWidth, b.halfWidth, frac) - 0.55;
+
+      const stonesHere = Math.max(2, Math.round(halfSpan * 1.15));
+      for (let s = 0; s < stonesHere; s++) {
+        const lane = ((s + 0.18 + random() * 0.64) / stonesHere) * 2 - 1;
+        const lateral = MathUtils.clamp(patch.lateral + lane * halfSpan, -halfRoad, halfRoad);
+        const jitterAlong = (random() - 0.5) * step * 0.8;
+        const d2 = (distance + jitterAlong + track.length) % track.length;
+        const inside = track.patchHalfWidth(patch, d2);
+        if (Math.abs(lateral - patch.lateral) >= inside - 0.2) continue;
+
+        const e2 = d2 / track.spacing;
+        const i2 = Math.floor(e2);
+        const f2 = e2 - i2;
+        const s0 = track.sample(i2);
+        const s1 = track.sample(i2 + 1);
+        position.copy(s0.position).lerp(s1.position, f2);
+        right.copy(s0.right).lerp(s1.right, f2).normalize();
+        position.addScaledVector(right, lateral);
+
+        // Batu lebih besar di tengah hamparan, mengecil di tepinya.
+        const fullness = 1 - Math.min(1, Math.abs(lateral - patch.lateral) / Math.max(0.5, inside));
+        const width = (0.24 + random() * 0.34) * (0.72 + fullness * 0.45);
+        const height = width * (0.36 + random() * 0.22);
+        position.y += 0.03 + fullness * 0.03;
+
+        rotation.setFromAxisAngle(UP, random() * Math.PI * 2);
+        scale.set(width, height, width * (0.78 + random() * 0.42));
+        const matrix = new Matrix4().compose(position, rotation, scale);
+        const kind = count++ % shapes.length;
+        const key = `${kind}:${Math.floor(position.x / cellSize)},${Math.floor(position.z / cellSize)}`;
+        const list = buckets.get(key);
+        if (list) list.push(matrix);
+        else buckets.set(key, [matrix]);
+      }
+    }
+  }
+
+  const meshes: InstancedMesh[] = [];
+  for (const [key, matrices] of buckets) {
+    const kind = Number(key.split(':')[0]);
+    const mesh = new InstancedMesh(shapes[kind], material, matrices.length);
+    matrices.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    meshes.push(mesh);
+  }
+  return meshes;
 }
 
 interface RailPoint {

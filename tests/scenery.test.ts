@@ -32,8 +32,8 @@ describe('semburan partikel', () => {
 });
 
 describe('tanah pemandangan', () => {
-  // Bukit Jurang memakai tanahnya sendiri, diperiksa di cliff.test.ts.
-  for (const definition of ALL_MAPS.filter(({ theme }) => theme !== 'cliff')) {
+  // Bukit Jurang dan Gurun Pasir memakai CliffTerrain, diperiksa di tes masing-masing.
+  for (const definition of ALL_MAPS.filter(({ theme }) => theme !== 'cliff' && theme !== 'desert')) {
     it(`${definition.id}: tidak pernah menutupi jalan atau bahunya`, () => {
       const track = new Track(definition);
       const center = track.samples.reduce((sum, s) => sum.add(s.position), new Vector3()).divideScalar(track.samples.length);

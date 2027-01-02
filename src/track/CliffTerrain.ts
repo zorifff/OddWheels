@@ -2,7 +2,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, MathUtils, Mesh, Vector3 } from 'three';
 import { fbm, noise } from '../core/noise';
 import { groundTexture } from '../core/textures';
-import { cliffMaterial } from './cliffMaterial';
+import { cliffMaterial, type RockStyle } from './cliffMaterial';
 import { groundMaterial } from './groundMaterial';
 import type { Ground } from './Terrain';
 import type { Theme } from './themes';
@@ -18,7 +18,8 @@ const CHUNK_SIZE = CELL * CHUNK;
 const FAR_BLOCK = 5;
 const FINE_REACH = 60;
 const ANCHOR_REACH = 200;
-const MARGIN = 340;
+const COARSE_ANCHOR_REACH = 440;
+const MARGIN = 350;
 /** Tanah di bawah jalan. Bahu jalan menutup selisihnya. */
 const SINK = 0.46;
 /** Jurang mulai jatuh sedekat ini dari pagar, sedangkan tebing mulai naik sedikit lebih jauh. */
@@ -39,39 +40,50 @@ interface Chunk {
 }
 
 /**
- * Tanah untuk map berbukit. Di sepanjang jalan tingginya mengikuti jalan,
+ * Tanah untuk map berbukit dan berngarai. Di sepanjang jalan tingginya mengikuti jalan,
  * lalu naik atau jatuh dengan curam menuju pemandangan yang ditentukan oleh `land`.
  * Murni pemandangan: fisika tidak memakainya.
  */
 export class CliffTerrain implements Ground {
   private chunks: Chunk[] = [];
-  private perSide: number;
+  private cols: number;
+  private rows: number;
   private x0: number;
   private z0: number;
   private road: TrackSample[];
   /** Empat angka per titik jalan: x, y, z, dan nomor sampelnya. Larik datar, karena dibaca puluhan juta kali. */
   private anchors: Float64Array;
+  private farAnchors: Float64Array;
 
   constructor(
     track: Track,
     private theme: Theme,
-    center: Vector3,
-    reach: number,
+    _center: Vector3,
+    _reach: number,
     /** Tinggi pemandangan di sebuah titik. `clearance` adalah jaraknya dari pagar terdekat. */
     private land: (x: number, z: number, clearance: number) => number,
-    /** Lebatnya hutan di sebuah titik, 0..1. */
+    /** Pola warna tanah (misalnya lebatnya hutan atau bayangan punggung bukit pasir), 0..1. */
     private forest: (x: number, z: number) => number,
+    private rockStyle?: RockStyle,
   ) {
-    this.perSide = Math.ceil(((reach + MARGIN) * 2) / CHUNK_SIZE);
-    const half = (this.perSide * CHUNK_SIZE) / 2;
-    this.x0 = center.x - half;
-    this.z0 = center.z - half;
+    let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const { position: p } of track.samples) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.z < minZ) minZ = p.z;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    this.cols = Math.ceil((maxX - minX + MARGIN * 2) / CHUNK_SIZE);
+    this.rows = Math.ceil((maxZ - minZ + MARGIN * 2) / CHUNK_SIZE);
+    this.x0 = (minX + maxX) / 2 - (this.cols * CHUNK_SIZE) / 2;
+    this.z0 = (minZ + maxZ) / 2 - (this.rows * CHUNK_SIZE) / 2;
     // Di bawah jembatan tanahnya bebas, jadi jembatan tidak ikut menarik tanah ke atas.
     this.road = track.samples;
     this.anchors = Float64Array.from(this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => (index % 4 || onBridge ? [] : [x, y, z, index])));
+    this.farAnchors = Float64Array.from(this.road.flatMap(({ position: { x, y, z }, onBridge }, index) => (index % 16 || onBridge ? [] : [x, y, z, index])));
 
-    for (let row = 0; row < this.perSide; row++) {
-      for (let column = 0; column < this.perSide; column++) {
+    for (let row = 0; row < this.rows; row++) {
+      for (let column = 0; column < this.cols; column++) {
         const x = this.x0 + column * CHUNK_SIZE;
         const z = this.z0 + row * CHUNK_SIZE;
         const near = this.road.some(({ position: p }) => {
@@ -82,8 +94,13 @@ export class CliffTerrain implements Ground {
         const step = CHUNK_SIZE / cells;
         const size = cells + 3;
         const heights = new Float32Array(size * size);
-        // Untuk petak halus, jalan yang jauh tidak berpengaruh, jadi tidak perlu diperiksa.
-        const anchors = near ? this.anchorsAround(x + CHUNK_SIZE / 2, z + CHUNK_SIZE / 2) : this.anchors;
+        // Jalan yang terlalu jauh nyaris tak berbobot, jadi cukup periksa jangkar di sekitarnya.
+        const anchors = this.anchorsAround(
+          x + CHUNK_SIZE / 2,
+          z + CHUNK_SIZE / 2,
+          near ? ANCHOR_REACH : COARSE_ANCHOR_REACH,
+          near ? this.anchors : this.farAnchors,
+        );
         for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) heights[r * size + c] = this.shape(x + (c - 1) * step, z + (r - 1) * step, anchors);
         this.chunks.push({ x, z, cells, step, heights });
       }
@@ -91,13 +108,16 @@ export class CliffTerrain implements Ground {
     this.stitch();
   }
 
-  private anchorsAround(x: number, z: number): Float64Array {
+  private anchorsAround(x: number, z: number, reach: number, fallback: Float64Array): Float64Array {
     const near: number[] = [];
+    const limit = reach * reach;
     for (let i = 0; i < this.anchors.length; i += 4) {
-      if (Math.hypot(this.anchors[i] - x, this.anchors[i + 2] - z) < ANCHOR_REACH) near.push(...this.anchors.subarray(i, i + 4));
+      const dx = this.anchors[i] - x;
+      const dz = this.anchors[i + 2] - z;
+      if (dx * dx + dz * dz < limit) near.push(this.anchors[i], this.anchors[i + 1], this.anchors[i + 2], this.anchors[i + 3]);
     }
-    // Di tengah jembatan tidak ada jalan di atas tanah yang cukup dekat.
-    return near.length ? Float64Array.from(near) : this.anchors;
+    // Di tengah jembatan atau jauh di tepi peta tidak ada jalan yang cukup dekat.
+    return near.length ? Float64Array.from(near) : fallback;
   }
 
   /** Tinggi tanah yang sebenarnya, sebelum dibulatkan ke petak. */
@@ -136,7 +156,7 @@ export class CliffTerrain implements Ground {
     const height = base + rise * profile + layer * wall;
 
     // Di tepi peta tanahnya kembali ke hamparan datar di kaki langit.
-    const edge = Math.min(x - this.x0, z - this.z0, this.x0 + this.perSide * CHUNK_SIZE - x, this.z0 + this.perSide * CHUNK_SIZE - z);
+    const edge = Math.min(x - this.x0, z - this.z0, this.x0 + this.cols * CHUNK_SIZE - x, this.z0 + this.rows * CHUNK_SIZE - z);
     return height * MathUtils.smoothstep(edge, 0, 110);
   }
 
@@ -158,14 +178,14 @@ export class CliffTerrain implements Ground {
 
   /** Titik di tepi petak halus diluruskan ke tetangganya yang kasar, supaya tidak ada celah di antaranya. */
   private stitch(): void {
-    const { perSide } = this;
+    const { cols, rows } = this;
     this.chunks.forEach(({ cells, heights }, i) => {
       if (cells === CHUNK) return;
-      const [column, row] = [i % perSide, Math.floor(i / perSide)];
+      const [column, row] = [i % cols, Math.floor(i / cols)];
       const size = cells + 3;
       const coarse = (dc: number, dr: number) => {
         const [c, r] = [column + dc, row + dr];
-        return c >= 0 && r >= 0 && c < perSide && r < perSide && this.chunks[r * perSide + c].cells === CHUNK;
+        return c >= 0 && r >= 0 && c < cols && r < rows && this.chunks[r * cols + c].cells === CHUNK;
       };
       const sides: [boolean, (k: number) => number][] = [
         [coarse(-1, 0), (k) => (k + 1) * size + 1],
@@ -185,10 +205,9 @@ export class CliffTerrain implements Ground {
 
   /** Tinggi tanah persis seperti yang digambar, supaya pohon dan batu berdiri tepat di atasnya. */
   height(x: number, z: number): number {
-    const limit = this.perSide - 1;
-    const column = MathUtils.clamp(Math.floor((x - this.x0) / CHUNK_SIZE), 0, limit);
-    const row = MathUtils.clamp(Math.floor((z - this.z0) / CHUNK_SIZE), 0, limit);
-    const chunk = this.chunks[row * this.perSide + column];
+    const column = MathUtils.clamp(Math.floor((x - this.x0) / CHUNK_SIZE), 0, this.cols - 1);
+    const row = MathUtils.clamp(Math.floor((z - this.z0) / CHUNK_SIZE), 0, this.rows - 1);
+    const chunk = this.chunks[row * this.cols + column];
     const { cells, step, heights } = chunk;
     const [u, v] = [(x - chunk.x) / step, (z - chunk.z) / step].map((value) => MathUtils.clamp(value, 0, cells - 0.001));
     const [c, r] = [Math.floor(u), Math.floor(v)];
@@ -207,11 +226,11 @@ export class CliffTerrain implements Ground {
 
   build(): Mesh[] {
     const { theme } = this;
-    const material = cliffMaterial(theme);
+    const material = cliffMaterial(theme, this.rockStyle);
     // Potongan yang jauh digabung, supaya kartu grafis tidak menerima ratusan perintah gambar kecil.
     const blocks = new Map<string, BufferGeometry[]>();
     this.chunks.forEach((chunk, i) => {
-      const [column, row] = [i % this.perSide, Math.floor(i / this.perSide)];
+      const [column, row] = [i % this.cols, Math.floor(i / this.cols)];
       const size = chunk.cells === CHUNK ? FAR_BLOCK : 2;
       const key = `${size}:${Math.floor(column / size)},${Math.floor(row / size)}`;
       const block = blocks.get(key);
@@ -246,7 +265,7 @@ export class CliffTerrain implements Ground {
         const z = top + r * step;
         const y = heights[here];
         normal.set(heights[here - 1] - heights[here + 1], step * 2, heights[here - size] - heights[here + size]).normalize();
-        // Tepi sungai berpasir.
+        // Tepi air berpasir terang.
         color.copy(main).lerp(other, 1 - this.forest(x, z)).lerp(shoulder, 1 - MathUtils.smoothstep(y, -7, -4.6));
         positions[i * 3] = x;
         positions[i * 3 + 1] = y;
@@ -272,7 +291,7 @@ export class CliffTerrain implements Ground {
   /** Hamparan sampai ke kaki langit, berlubang di tengah supaya tidak menutupi dasar jurang. */
   private horizon(): Mesh {
     const { theme, x0, z0 } = this;
-    const [x1, z1] = [x0 + this.perSide * CHUNK_SIZE, z0 + this.perSide * CHUNK_SIZE];
+    const [x1, z1] = [x0 + this.cols * CHUNK_SIZE, z0 + this.rows * CHUNK_SIZE];
     const far = 3000;
     const corners = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
     const outer = [[x0 - far, z0 - far], [x1 + far, z0 - far], [x1 + far, z1 + far], [x0 - far, z1 + far]];

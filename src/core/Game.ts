@@ -338,9 +338,18 @@ export class Game {
       rotation.x -= (sway.lift(x + sin, z + cos) - sway.lift(x - sin, z - cos)) / 2;
       rotation.z += (sway.lift(x + cos, z - sin) - sway.lift(x - cos, z + sin)) / 2;
     }
-    const rough = this.track.isSuspended(racer.at.index) ? 'bridge' : racer.surface === SURFACES.gravel ? 'gravel' : null;
+    const rough = this.track.isSuspended(racer.at.index)
+      ? 'bridge'
+      : racer.surface === SURFACES.pebbles
+        ? 'pebbles'
+        : racer.surface === SURFACES.gravel
+          ? 'gravel'
+          : null;
     const rattle = rattleAt(rough, forwardSpeed(racer.state), gameTime.value, seed);
-    if (racer === this.player && this.cameraShake) this.playerPosition.copy(position).setY(position.y + rattle.lift * CAMERA_RATTLE);
+    if (racer === this.player && this.cameraShake) {
+      const sway = rough === 'pebbles' ? rattle.roll * 1.4 : 0;
+      this.playerPosition.set(position.x + Math.cos(heading) * sway, position.y + rattle.lift * CAMERA_RATTLE, position.z - Math.sin(heading) * sway);
+    }
     position.y += rattle.lift;
     rotation.x += rattle.pitch;
     rotation.z += rattle.roll;

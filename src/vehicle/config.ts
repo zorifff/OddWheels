@@ -54,6 +54,7 @@ export const SURFACES = {
   wood: { speed: 1, grip: 0.9 },
   dirt: { speed: 1, grip: 0.9 },
   gravel: { speed: 1, grip: 0.92 },
+  sandRoad: { speed: 1, grip: 0.9 },
   // Di luar jalan
   grass: { speed: 0.4, grip: 0.65 },
   sidewalk: { speed: 0.5, grip: 0.8 },
@@ -63,6 +64,7 @@ export const SURFACES = {
   // Rintangan di tengah jalan
   wetSand: { speed: 0.65, grip: 0.75 },
   drift: { speed: 0.6, grip: 0.65 },
+  pebbles: { speed: 0.72, grip: 0.72 },
   mud: { speed: 0.55, grip: 0.5 },
   ice: { speed: 1, grip: 0.35 },
 } as const satisfies Record<string, Surface>;

@@ -4,6 +4,7 @@ import { FollowCamera } from '../src/core/FollowCamera';
 import { withHeights } from '../src/track/elevation';
 import { ALL_MAPS } from '../src/track/maps';
 import { cliffTrack } from '../src/track/maps/cliff';
+import { desertTrack } from '../src/track/maps/desert';
 import { slopeAt, Track } from '../src/track/Track';
 import { SURFACES, VEHICLE } from '../src/vehicle/config';
 import { createVehicleState, forwardSpeed, stepVehicle, type DriveInput } from '../src/vehicle/VehiclePhysics';
@@ -92,9 +93,9 @@ describe('ketinggian jalan', () => {
     for (const { grade } of [...samples.slice(0, 40), ...samples.slice(-40)]) expect(Math.abs(grade)).toBeLessThan(1e-6);
   });
 
-  it('map lain tetap datar', () => {
+  it('map selain Bukit Jurang dan Gurun Pasir tetap datar', () => {
     for (const map of ALL_MAPS) {
-      if (map === cliffTrack) continue;
+      if (map === cliffTrack || map === desertTrack) continue;
       for (const { grade, position } of new Track(map).samples) expect([Math.abs(grade), position.y]).toEqual([0, 0]);
     }
   });

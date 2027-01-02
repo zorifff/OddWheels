@@ -3,19 +3,35 @@ import { groundTexture } from '../core/textures';
 import { groundMaterial } from './groundMaterial';
 import type { Theme } from './themes';
 
+export interface RockStyle {
+  light: number;
+  dark: number;
+  /** Lumut atau endapan di sela batu (0..1). */
+  moss?: number;
+  key?: string;
+}
+
+const DEFAULT_ROCK: Required<RockStyle> = {
+  light: 0xa08c72,
+  dark: 0x63554a,
+  moss: 0.6,
+  key: 'cliff',
+};
+
 /**
- * Rumput di tempat landai, batu di tempat curam.
+ * Tanah datar memakai tekstur dasar tema (rumput atau pasir), dinding curam menjadi batu berlapis.
  * Tekstur batunya ditempel dari tiga arah, jadi tidak melar di dinding yang tegak.
  */
-export function cliffMaterial(theme: Theme): MeshLambertMaterial {
+export function cliffMaterial(theme: Theme, style: Partial<RockStyle> = {}): MeshLambertMaterial {
+  const { light, dark, moss, key } = { ...DEFAULT_ROCK, ...style };
   const material = groundMaterial(theme.groundKind);
   const rock = groundTexture('rock');
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       rockMap: { value: rock.map },
       rockNormal: { value: rock.normalMap },
-      rockLight: { value: new Color(0xa08c72).multiplyScalar(rock.gain) },
-      rockDark: { value: new Color(0x63554a).multiplyScalar(rock.gain) },
+      rockLight: { value: new Color(light).multiplyScalar(rock.gain) },
+      rockDark: { value: new Color(dark).multiplyScalar(rock.gain) },
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLand;\nvarying vec3 vLandNormal;')
@@ -51,14 +67,13 @@ export function cliffMaterial(theme: Theme): MeshLambertMaterial {
         fine = smoothstep(110.0, 60.0, length(vViewPosition));
         float grain = rockAt(land, facing);
         if (fine > 0.0) grain = mix(grain, rockAt(land * 3.7, facing), 0.4 * fine);
-        // Rumput bertahan di celah yang gelap, jadi batasnya tidak lurus.
+        // Tanah/rumput bertahan di celah yang landai, jadi batasnya tidak lurus.
         stony = smoothstep(0.76, 0.6, slant.y - (grain - 0.5) * 0.35);
         // Lapisan batu dengan tebal yang tidak beraturan, sedikit miring seperti di alam.
         float depth = vLand.y + vLand.x * 0.06 + sin(vLand.z * 0.021) * 3.0;
         float band = 0.5 + sin(depth * 0.9 + sin(depth * 0.31) * 2.6) * 0.3 + sin(depth * 0.17) * 0.2;
-        // Lumut dan rumput menjalar di sela-sela batu.
-        float moss = texture2D(rockMap, vec2(vLand.x + vLand.z, vLand.y * 1.7) / 71.0).r + texture2D(rockMap, vec2(vLand.x - vLand.z, vLand.y) / 29.0).r * 0.5;
-        stony *= 1.0 - smoothstep(0.86, 1.04, moss) * 0.6;
+        float cover = texture2D(rockMap, vec2(vLand.x + vLand.z, vLand.y * 1.7) / 71.0).r + texture2D(rockMap, vec2(vLand.x - vLand.z, vLand.y) / 29.0).r * 0.5;
+        stony *= 1.0 - smoothstep(0.86, 1.04, cover) * ${moss.toFixed(2)};
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(rockDark, rockLight, band * 0.55 + grain * 0.45) * (0.05 + grain * 1.5), stony);
         }`,
       )
@@ -72,6 +87,6 @@ export function cliffMaterial(theme: Theme): MeshLambertMaterial {
         }`,
       );
   };
-  material.customProgramCacheKey = () => 'cliff';
+  material.customProgramCacheKey = () => key;
   return material;
 }
